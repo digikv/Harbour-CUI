@@ -615,6 +615,9 @@ METHOD PROCEDURE cycle( nDelta ) CLASS HTPropertyGrid
 
     LOCAL a, n, x
 
+    IF ::Fcurrent < 1 .OR. ::Fcurrent > Len( ::Frows ) .OR. ::Frows[ ::Fcurrent ][ 6 ]
+        RETURN
+    ENDIF
     IF ::rowType( ::Fcurrent ) == HT_PROP_COLOR
         a := { "W/N", "N/W", "W+/B", "B/W", "G+/N", "R+/N", "GR+/N", "N+/W" }
     ELSE
@@ -658,7 +661,7 @@ METHOD PROCEDURE browseFile() CLASS HTPropertyGrid
 
     LOCAL xNew
 
-    IF ::FonBrowse == NIL .OR. ::rowType( ::Fcurrent ) != HT_PROP_FILE
+    IF ::FonBrowse == NIL .OR. ::rowType( ::Fcurrent ) != HT_PROP_FILE .OR. ::Frows[ ::Fcurrent ][ 6 ]
         RETURN
     ENDIF
     xNew := Eval( ::FonBrowse, ::currentName(), ::valueText( ::Fcurrent ) )

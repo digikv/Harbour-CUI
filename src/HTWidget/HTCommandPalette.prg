@@ -533,13 +533,51 @@ STATIC FUNCTION ht_cmdKeyLabel( nKey )
     CASE nKey == K_CTRL_X ; RETURN "Ctrl+X"
     CASE nKey == K_CTRL_Y ; RETURN "Ctrl+Y"
     CASE nKey == K_CTRL_Z ; RETURN "Ctrl+Z"
+    CASE nKey == K_CTRL_K ; RETURN "Ctrl+K"
+    CASE nKey == K_CTRL_L ; RETURN "Ctrl+L"
+    CASE nKey == K_CTRL_Q ; RETURN "Ctrl+Q"
+    CASE nKey == K_CTRL_R ; RETURN "Ctrl+R"
     ENDCASE
+    c := ht_cmdModKey( nKey )
+    IF Len( c ) > 0
+        RETURN c
+    ENDIF
     c := hb_keyChar( nKey )
     IF ! Empty( c )
         RETURN Upper( c )
     ENDIF
 
 RETURN hb_ntos( nKey )
+
+/** Shift / Ctrl / Alt + F1..F12 and Alt + letter, or "". */
+STATIC FUNCTION ht_cmdModKey( nKey )
+
+    LOCAL aSh := { K_SH_F1, K_SH_F2, K_SH_F3, K_SH_F4, K_SH_F5, K_SH_F6, ;
+                   K_SH_F7, K_SH_F8, K_SH_F9, K_SH_F10, K_SH_F11, K_SH_F12 }
+    LOCAL aCtrl := { K_CTRL_F1, K_CTRL_F2, K_CTRL_F3, K_CTRL_F4, K_CTRL_F5, K_CTRL_F6, ;
+                     K_CTRL_F7, K_CTRL_F8, K_CTRL_F9, K_CTRL_F10, K_CTRL_F11, K_CTRL_F12 }
+    LOCAL aAlt := { K_ALT_F1, K_ALT_F2, K_ALT_F3, K_ALT_F4, K_ALT_F5, K_ALT_F6, ;
+                    K_ALT_F7, K_ALT_F8, K_ALT_F9, K_ALT_F10, K_ALT_F11, K_ALT_F12 }
+    LOCAL aLet := { K_ALT_A, K_ALT_B, K_ALT_C, K_ALT_D, K_ALT_E, K_ALT_F, K_ALT_G, ;
+                    K_ALT_H, K_ALT_I, K_ALT_J, K_ALT_K, K_ALT_L, K_ALT_M, K_ALT_N, ;
+                    K_ALT_O, K_ALT_P, K_ALT_Q, K_ALT_R, K_ALT_S, K_ALT_T, K_ALT_U, ;
+                    K_ALT_V, K_ALT_W, K_ALT_X, K_ALT_Y, K_ALT_Z }
+    LOCAL n
+
+    IF ( n := AScan( aSh, nKey ) ) > 0
+        RETURN "Shift+F" + hb_ntos( n )
+    ENDIF
+    IF ( n := AScan( aCtrl, nKey ) ) > 0
+        RETURN "Ctrl+F" + hb_ntos( n )
+    ENDIF
+    IF ( n := AScan( aAlt, nKey ) ) > 0
+        RETURN "Alt+F" + hb_ntos( n )
+    ENDIF
+    IF ( n := AScan( aLet, nKey ) ) > 0
+        RETURN "Alt+" + Chr( 64 + n )
+    ENDIF
+
+RETURN ""
 
 STATIC FUNCTION ht_cmdMatch( cTitle, cDetail, cQuery )
 

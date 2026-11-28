@@ -192,11 +192,10 @@ METHOD PROCEDURE removeNode( oNode ) CLASS HTTreeView
     IF n > 0
         hb_aDel( a, n, .T. )
     ENDIF
-    oNode:setParentNode( NIL )
-
-    IF ::Fcurrent == oNode .OR. ::indexOf( ::Fcurrent ) == 0
+    IF ::Fcurrent == oNode .OR. ::indexOf( ::Fcurrent ) == 0 .OR. ht_treeUnder( ::Fcurrent, oNode )
         ::Fcurrent := oParent
     ENDIF
+    oNode:setParentNode( NIL )
     ::rebuild()
 
 RETURN
@@ -675,6 +674,24 @@ STATIC PROCEDURE ht_treeExpandAll( aNodes )
     NEXT
 
 RETURN
+
+/** .T. when oNode lies somewhere below oAncestor. */
+STATIC FUNCTION ht_treeUnder( oNode, oAncestor )
+
+    LOCAL o
+
+    IF ! hb_isObject( oNode )
+        RETURN .F.
+    ENDIF
+    o := oNode:parentNode()
+    DO WHILE o != NIL
+        IF o == oAncestor
+            RETURN .T.
+        ENDIF
+        o := o:parentNode()
+    ENDDO
+
+RETURN .F.
 
 STATIC FUNCTION ht_treeCount( aNodes )
 

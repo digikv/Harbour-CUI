@@ -718,7 +718,8 @@ STATIC FUNCTION ht_mdWrap( aSegs, nWidth, nKind )
             cRest := aTok[ 2 ]
 
             IF cTok == " "
-                IF Len( cLine ) == 0
+                /* code keeps its indentation */
+                IF Len( cLine ) == 0 .AND. nKind != HT_MD_CODE
                     LOOP
                 ENDIF
                 IF ht_strWidth( cLine ) + 1 > nWidth

@@ -102,6 +102,34 @@ HTTheme():saveTheme( "My theme" )      // built-in themes stay as they are
 - `samples/fonteditor` draws the glyphs (mouse with drag, keyboard, preview, transforms, undo) and builds the fonts with F9; `tools/pixelfont.prg` does the build from the command line.
 - `samples/game` is NEBULA RAID, a fixed-screen shooter on a 32×24 grid in its own font (Windows and Linux).
 
+**Business widgets** — six controls for the screens of accounting and warehouse programs. They use the colors of the existing theme categories, so every theme (own ones too) fits them, and each one is covered by the headless tests.
+
+- `HTTreeView` — a chart of accounts, folders, categories: `├── └── │` guides (ASCII where the codepage lacks them), `[+]` / `[-]`, Right / Left / Space / `*` to open and close, type a letter to jump, `userData` on every node.
+- `HTSplitter` — two or more panes side by side (`HT_SPLIT_VERTICAL`) or stacked (`HT_SPLIT_HORIZONTAL`); drag the bar with the mouse or move it with the arrows, `setSizes()`, a minimum pane size; splitters nest.
+- `HTTagInput` — removable chips `[Beograd ×]` for filters: Enter or comma adds, Backspace removes the last, a click on × removes that one, suggestions under the field (Latin finds Cyrillic).
+- `HTMarkdownView` — help pages and README previews: headings, **bold**, *italic*, `code`, fenced blocks, lists, quotes, rules, tables and links (`onLink`), wrapped to the width.
+- `HTCommandPalette` — type to find a command, Enter runs it (Ctrl+P in an editor). `addMenus( oMenuBar )` collects every action of a menu bar with its shortcut, so the menu and the palette stay one command list.
+- `HTPropertyGrid` — a Name | Value inspector with an editor per type: text, number, logical, list, color, file (F4 → `onBrowse`), group headings, read-only rows, `onChanged( cName, xValue )`.
+
+```harbour
+oTree := HTTreeView():new( oWin )
+oKasa := oTree:addNode( "20 Gotovina", NIL, "20" )
+oTree:addNode( "200 Glavna kasa", oKasa, "200" )
+oTree:onActivated := {| o | OpenAccount( o:userData ) }
+
+oGrid := HTPropertyGrid():new( oWin )
+oGrid:addGroup( "Document" )
+oGrid:addProperty( "wh",   "Warehouse", HT_PROP_LIST, "Central", { "Central", "Retail" } )
+oGrid:addProperty( "paid", "Paid",      HT_PROP_LOGICAL, .F. )
+oGrid:onChanged := {| cName, x | Save( cName, x ) }
+
+oPal := HTCommandPalette():new()
+oPal:addMenus( oMenuBar )
+oWin:onKey( K_CTRL_P, {|| oPal:exec() } )
+```
+
+`samples/business` puts all six on one screen; the API is in [docs/BUSINESS_WIDGETS.md](docs/BUSINESS_WIDGETS.md).
+
 ## Quick Start
 
 ```bash
