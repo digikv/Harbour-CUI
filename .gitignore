@@ -28,3 +28,6 @@ samples/cbro/*.db
 samples/*/obj/
 samples/cedit/test_2gb_lines.txt
 samples/cedit/hb_out.log
+
+# notes for Claude Code (kept locally only)
+CLAUDE.md
