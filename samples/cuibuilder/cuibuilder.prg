@@ -47,6 +47,8 @@ STATIC s_lChanged := .F.
 STATIC s_lLoading := .F.                /* the fields are being filled: no change */
 STATIC s_lShowCmd := .F.
 STATIC s_oTitle, s_oPartLbl, s_oPart, s_oFrmFiles, s_oFrmOpt, s_oFrmMsg, s_oFiles, s_oMsg, s_oKeys
+/* the panes: s_oSplitMsg = the body above the messages, s_oSplitBody = files | options */
+STATIC s_oSplitMsg, s_oSplitBody, s_oPaneFiles, s_oPaneOpt, s_oPaneMsg
 STATIC s_aFld := {}
 STATIC s_aMsg := {}                     /* { cText, nType, cFile, nLine } */
 STATIC s_aCheck := {}                   /* menu entries with a check */
@@ -87,17 +89,37 @@ PROCEDURE Main( ... )
     s_oPartLbl := HTLabel():new( "Part:", s_oMain )
     s_oPart := CBCombo():new( s_oMain )
     s_oPart:onChanged := {| n | IIF( s_lLoading, NIL, ( s_nPart := n, cb_ShowPart() ) ) }
-    s_oFrmFiles := HTFrame():new( "Source files", s_oMain )
-    s_oFrmOpt := HTFrame():new( "Options", s_oMain )
-    s_oFrmMsg := HTFrame():new( "Messages", s_oMain )
-    s_oFiles := CBFileList():new( s_oMain )
+    /* the files | the options above the messages: two splitters, drag the bars
+       (the mouse only: the keys stay with the fields); the sizes are kept in [VIEW] */
+    s_oSplitMsg := HTSplitter():new( HT_SPLIT_HORIZONTAL, s_oMain )
+    s_oSplitMsg:setFocusPolicy( HT_FOCUS_NONE )
+    s_oSplitBody := HTSplitter():new( HT_SPLIT_VERTICAL, s_oSplitMsg )
+    s_oSplitBody:setFocusPolicy( HT_FOCUS_NONE )
+    s_oPaneFiles := CBSidePanel():new( s_oSplitBody )
+    s_oPaneFiles:bLayout := {| w, h | cb_ArrangeFiles( w, h ) }
+    s_oPaneOpt := CBSidePanel():new( s_oSplitBody )
+    s_oPaneOpt:bLayout := {| w, h | cb_ArrangeOptions( w, h ) }
+    s_oPaneMsg := CBSidePanel():new( s_oSplitMsg )
+    s_oPaneMsg:bLayout := {| w, h | cb_ArrangeMsg( w, h ) }
+
+    s_oFrmFiles := HTFrame():new( "Source files", s_oPaneFiles )
+    s_oFrmOpt := HTFrame():new( "Options", s_oPaneOpt )
+    s_oFrmMsg := HTFrame():new( "Messages", s_oPaneMsg )
+    s_oFiles := CBFileList():new( s_oPaneFiles )
     s_oFiles:onActivated := {|| cb_EditCurrent() }
     cb_MakeFields()
-    s_oMsg := CBMsgList():new( s_oMain )
+    s_oMsg := CBMsgList():new( s_oPaneMsg )
     s_oMsg:onActivated := {| n | cb_MsgOpen( n ) }
     s_oKeys := HTLabel():new( cb_KeysText(), s_oMain )
 
+    s_oSplitBody:addWidget( s_oPaneFiles )
+    s_oSplitBody:addWidget( s_oPaneOpt )
+    s_oSplitMsg:addWidget( s_oSplitBody )
+    s_oSplitMsg:addWidget( s_oPaneMsg )
+    s_oSplitBody:setMinimum( 20 )
+    s_oSplitMsg:setMinimum( 4 )
     cb_Arrange()
+    cb_PaneSizes()
     cb_BuildMenu()
 
     FOR EACH cArg IN hb_AParams()
@@ -178,42 +200,76 @@ RETURN
 /* places the widgets on the window */
 STATIC PROCEDURE cb_Arrange()
 
-    LOCAL nW := s_oMain:width, nH := s_oMain:height, nTop := 1, nLeft, nMsg, nBody, a, nRow, nLab := 15, nFW
-
-    nMsg := Max( 5, Int( ( nH - 3 ) / 3 ) )
-    nBody := Max( 8, nH - 2 - nTop - nMsg )
-    nLeft := Max( 24, Int( nW * 0.36 ) )
+    LOCAL nW := s_oMain:width, nH := s_oMain:height
 
     s_oTitle:setGeometry( 0, 0, nW - 34, 1 )
     s_oPartLbl:setGeometry( nW - 33, 0, 6, 1 )
     s_oPart:setGeometry( nW - 27, 0, 26, 1 )
-    s_oFrmFiles:setGeometry( 0, nTop, nLeft, nBody )
-    s_oFiles:setGeometry( 1, nTop + 1, nLeft - 2, nBody - 2 )
-    s_oFrmOpt:setGeometry( nLeft, nTop, nW - nLeft, nBody )
-    nRow := nTop + 1
-    nFW := nW - nLeft - nLab - 4
+    /* the splitters keep the shares of the panes; each pane places its widgets */
+    s_oSplitMsg:setGeometry( 0, 1, nW, nH - 3 )
+    s_oKeys:setGeometry( 0, nH - 2, nW, 1 )
+
+RETURN
+
+/* the sizes of the panes at the start: [VIEW] files= (columns) and messages= (rows), else
+   the files a third of the width, the messages a third of the height */
+STATIC PROCEDURE cb_PaneSizes()
+
+    LOCAL nW := s_oSplitBody:width, nH := s_oSplitMsg:height
+    LOCAL nFiles := Val( hb_HGetDef( s_hSet[ "view" ], "files", "0" ) )
+    LOCAL nMsg := Val( hb_HGetDef( s_hSet[ "view" ], "messages", "0" ) )
+
+    IF nFiles <= 0
+        nFiles := Max( 24, Int( nW * 0.36 ) )
+    ENDIF
+    IF nMsg <= 0
+        nMsg := Max( 5, Int( ( nH + 1 ) / 3 ) )
+    ENDIF
+    nFiles := Max( 20, Min( nFiles, nW - 21 ) )
+    nMsg := Max( 4, Min( nMsg, nH - 9 ) )
+    s_oSplitBody:setSizes( { nFiles, nW - nFiles - 1 } )
+    s_oSplitMsg:setSizes( { nH - nMsg - 1, nMsg } )
+
+RETURN
+
+/* the pane of the source files */
+STATIC PROCEDURE cb_ArrangeFiles( nW, nH )
+    s_oFrmFiles:setGeometry( 0, 0, nW, nH )
+    s_oFiles:setGeometry( 1, 1, Max( 1, nW - 2 ), Max( 1, nH - 2 ) )
+RETURN
+
+/* the pane of the messages */
+STATIC PROCEDURE cb_ArrangeMsg( nW, nH )
+    s_oFrmMsg:setGeometry( 0, 0, nW, nH )
+    s_oMsg:setGeometry( 1, 1, Max( 1, nW - 2 ), Max( 1, nH - 2 ) )
+RETURN
+
+/* the pane of the options: a label and a field on each row, the check boxes two on a row;
+   the fields that do not fit are put out of sight */
+STATIC PROCEDURE cb_ArrangeOptions( nW, nH )
+
+    LOCAL a, nRow := 1, nLab := 15, nFW := nW - nLab - 4, nHalf := Int( ( nW - 4 ) / 2 )
+
+    s_oFrmOpt:setGeometry( 0, 0, nW, nH )
     FOR EACH a IN s_aFld
         IF a[ FLD_KIND ] == "C"         /* the check boxes: two on a row */
             IF a[ FLD_VAR ] == "lGuiLib"
-                a[ FLD_WIDGET ]:setGeometry( nLeft + 2, nRow, Int( ( nW - nLeft - 4 ) / 2 ), 1 )
+                a[ FLD_WIDGET ]:setGeometry( 2, IIF( nRow > nH - 2, nH, nRow ), nHalf, 1 )
             ELSE
-                a[ FLD_WIDGET ]:setGeometry( nLeft + 2 + Int( ( nW - nLeft - 4 ) / 2 ), nRow, Int( ( nW - nLeft - 4 ) / 2 ), 1 )
+                a[ FLD_WIDGET ]:setGeometry( 2 + nHalf, IIF( nRow > nH - 2, nH, nRow ), nHalf, 1 )
                 nRow++
             ENDIF
             LOOP
         ENDIF
-        IF nRow > nTop + nBody - 2
-            a[ FLD_WIDGET ]:setGeometry( nLeft + 1, nH, 1, 1 )      /* no room: out of sight */
-            a[ FLD_LABELW ]:setGeometry( nLeft + 1, nH, 1, 1 )
+        IF nRow > nH - 2
+            a[ FLD_WIDGET ]:setGeometry( 1, nH, 1, 1 )      /* no room: out of sight */
+            a[ FLD_LABELW ]:setGeometry( 1, nH, 1, 1 )
             LOOP
         ENDIF
-        a[ FLD_LABELW ]:setGeometry( nLeft + 2, nRow, nLab, 1 )
-        a[ FLD_WIDGET ]:setGeometry( nLeft + 2 + nLab, nRow, Max( 4, nFW ), 1 )
+        a[ FLD_LABELW ]:setGeometry( 2, nRow, nLab, 1 )
+        a[ FLD_WIDGET ]:setGeometry( 2 + nLab, nRow, Max( 4, nFW ), 1 )
         nRow++
     NEXT
-    s_oFrmMsg:setGeometry( 0, nTop + nBody, nW, nMsg )
-    s_oMsg:setGeometry( 1, nTop + nBody + 1, nW - 2, nMsg - 2 )
-    s_oKeys:setGeometry( 0, nH - 2, nW, 1 )
 
 RETURN
 
@@ -239,19 +295,19 @@ STATIC PROCEDURE cb_MakeFields()
                 { "Only changed files",  "C", "lMake" } }
     FOR EACH a IN s_aFld
         ASize( a, FLD_LABELW )
-        a[ FLD_LABELW ] := HTLabel():new( a[ FLD_LABEL ], s_oMain )
+        a[ FLD_LABELW ] := HTLabel():new( a[ FLD_LABEL ], s_oPaneOpt )
         SWITCH a[ FLD_KIND ]
         CASE "E"
-            o := CBEdit():new( s_oMain )
+            o := CBEdit():new( s_oPaneOpt )
             o:onChanged := cb_FieldBlock( a )
             EXIT
         CASE "C"
-            o := HTCheckBox():new( a[ FLD_LABEL ], s_oMain )
+            o := HTCheckBox():new( a[ FLD_LABEL ], s_oPaneOpt )
             o:onToggled := cb_FieldBlock( a )
             a[ FLD_LABELW ]:setText( "" )
             EXIT
         OTHERWISE
-            o := CBCombo():new( s_oMain )
+            o := CBCombo():new( s_oPaneOpt )
             o:onChanged := cb_FieldBlock( a )
         ENDSWITCH
         a[ FLD_WIDGET ] := o
@@ -1339,6 +1395,10 @@ RETURN
 
 PROCEDURE cb_SaveView()
     s_hSet[ "view" ][ "theme" ] := HTTheme():themeName()
+    IF s_oSplitBody != NIL .AND. Len( s_oSplitBody:sizes() ) == 2 .AND. Len( s_oSplitMsg:sizes() ) == 2
+        s_hSet[ "view" ][ "files" ] := hb_ntos( s_oSplitBody:sizes()[ 1 ] )
+        s_hSet[ "view" ][ "messages" ] := hb_ntos( s_oSplitMsg:sizes()[ 2 ] )
+    ENDIF
     cb_SettingsSave( s_hSet )
 RETURN
 

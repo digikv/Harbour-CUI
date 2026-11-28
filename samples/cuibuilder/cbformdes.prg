@@ -1023,10 +1023,9 @@ METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
     ::oSplit := HTSplitter():new( HT_SPLIT_VERTICAL, self )
     ::oSplit:setFocusPolicy( HT_FOCUS_NONE )      /* the mouse drags the bar; the keys stay */
     ::oSplit:setGeometry( 0, 0, nW, nH - 3 )
-    ::oCanvas := CBFormCanvas():new()
+    ::oCanvas := CBFormCanvas():new( ::oSplit )
     ::oCanvas:oDlg := self
-    ::oSide := CBSidePanel():new()
-    ::oSide:show()
+    ::oSide := CBSidePanel():new( ::oSplit )
 
     aHelp := { "", ;
          " Ins, palette  add a control", ;
@@ -1865,9 +1864,16 @@ CLASS CBSidePanel FROM HTWidget
 
     DATA bLayout
 
+    METHOD new( parent )
     METHOD setGeometry( nX, nY, nW, nH )
 
 ENDCLASS
+
+/* made in its splitter (a widget without a parent would be a window of its own) */
+METHOD new( parent ) CLASS CBSidePanel
+    ::super:new( parent )
+    ::FisVisible := .T.
+RETURN self
 
 METHOD PROCEDURE setGeometry( nX, nY, nW, nH ) CLASS CBSidePanel
     ::super:setGeometry( nX, nY, nW, nH )

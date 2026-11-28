@@ -86,6 +86,9 @@ are there (`family=msvc` / `bcc`), not tried yet.
  F2 Save  F3 Open  F4 Edit  Ins Add  F9 Build  Ctrl-F9 Run  Shift-F9 Rebuild  ...
 ```
 
+The bars between Source files and Options, and above Messages, are splitters: drag them with
+the mouse. Their places are kept in `cuibuild.ini` (`[VIEW] files=`, `messages=`).
+
 | Key | Command |
 |---|---|
 | F9 | build (only what changed) |

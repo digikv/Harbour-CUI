@@ -507,7 +507,10 @@ samples/          Demo applications (human-facing, require a display)
                   (${hb_name} in an .hbc = its own name), _cbstub.c sets the default GT (as hbmk2), make
                   mode by obj time vs source + local #includes, relink when an object / library is newer;
                   the flags of a build in <objdir>/_cbflags.txt: other flags (or objects without it) = all again.
-                  cuibuilder.prg = screen (files, options, messages, CEdit editor at the error line),
+                  cuibuilder.prg = screen (files, options, messages, CEdit editor at the error line; files |
+                  options and the body above the messages are HTSplitter panes (CBSidePanel, cb_Arrange*),
+                  sizes in [VIEW] files= / messages=; a pane is made with its splitter as parent - a widget
+                  without a parent that is shown becomes a window of its own),
                   cuibc.prg = command line (gtcgi). cbwin.c CB_RUNHIDDEN / CB_STARTPROGRAM. Focus a child
                   with setFocusChild() (setFocus() does not move it). cuibuilder.hwprj builds itself.
                   cbrepdes.prg = report designer: Clipper .frm (CBR_Load / CBR_Save), columns from a
