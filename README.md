@@ -19,18 +19,18 @@ Older standalone CUI helpers (`win.prg`, `cui.ch`) are kept under [`legacy/`](le
 
 ## Features
 
-**41 widgets** covering forms, data display, navigation, charts and feedback:
+**45 widgets** covering forms, data display, navigation, charts and feedback:
 
 | Category | Widgets |
 |----------|---------|
-| Windows | HTMainWindow, HTDesktop, HTDialog (modal + button bar + draggable), HTMessageBox, HTFileDialog (open / save / choose a folder: folder tree + file list with columns, filters, several files, recent folders) |
+| Windows | HTMainWindow, HTDesktop, HTDialog (modal + button bar + draggable), HTMessageBox, HTWizard (a dialog in steps: the steps on top, Back / Next / Finish, a check per page), HTFileDialog (open / save / choose a folder: folder tree + file list with columns, filters, several files, recent folders) |
 | Input | HTLineEdit (selection + clipboard), HTGet (full PICTURE/VALID/WHEN, Shift+arrow selection), HTTextEdit (multi-line, selection + clipboard), HTAmountEdit (an amount field: thousands grouped as you type, a fixed number of decimals, a range; F4 or `=` opens a calculator under the field, `+ * /` start an operation), HTCalculator (an adding machine with a tape, mouse or keys; `ht_calculator()`), HTSpinner, HTCheckList |
 | Buttons | HTPushButton, HTCheckBox, HTRadioButton |
 | Lists | HTListBox, HTComboBox (type-to-filter), HTSearchBox (search as you type: the matches in a list under the field with their details, arrows / Enter / Esc, x clears, + adds; Serbian Latin finds Cyrillic - after the searchbox of Digi knjigovodstvo), HTDatePicker (a date field that puts the separators in as you type, with a calendar: the week from Monday or Sunday, today, the keys or the mouse; 16 languages built in - names, format, first day - `setLang()` / `ht_dateDefaultLang()`), HTBrowse (TBrowse wrapper, inline cell editing: F2 / typing / double-click, typed values via the column PICTURE), HTTreeView (hierarchy with expand/collapse), HTTagInput (removable filter tags) |
 | Business | HTSplitter (draggable panes), HTMarkdownView (help / README preview), HTCommandPalette (type-to-run, like Ctrl+P), HTPropertyGrid (Name \| Value inspectors) |
 | Menus | HTMenuBar (`&` hot keys, Alt+letter, action shortcuts), HTMenu, HTContextMenu, HTAction |
 | Layout | HTVBoxLayout, HTHBoxLayout, HTGridLayout |
-| Display | HTLabel, HTFrame, HTProgressBar, HTStatusBar, HTSeparator, HTScrollBar, HTTabWidget, HTToolBar, HTLogView (output that grows: runs a command and shows its output while it runs, no console window; colors by kind - error, warning, ok; follows the end, "N new" when scrolled up; find, F8 next error, Shift+arrows mark, Ctrl-C copy) |
+| Display | HTLabel, HTFrame, HTProgressBar, HTStatusBar, HTSeparator, HTScrollBar, HTTabWidget, HTToolBar, HTStepper (the steps of a process in a row: done, current, to come), HTBreadcrumb (a path as parts to click), HTHexView (bytes in hex and text, files of any size read in blocks, find text or hex, go to an offset), HTLogView (output that grows: runs a command and shows its output while it runs, no console window; colors by kind - error, warning, ok; follows the end, "N new" when scrolled up; find, F8 next error, Shift+arrows mark, Ctrl-C copy) |
 | Charts | HTSparkline (live values, any height), HTBarChart (labels, compact values) - block characters, eight levels per row |
 | Feedback | HTToast (non-blocking notifications, auto-dismiss, stacking) |
 
@@ -174,6 +174,8 @@ cd samples/hello && hbmk2 hello.prg hbmk.hbm && ./hello
 | `datepicker` | HTDatePicker: Serbian, US English and Chinese date fields with their calendars |
 | `amount` | HTAmountEdit: an invoice (quantity, price, discount, total) and the calculator |
 | `logview` | HTLogView: a command typed above runs, its output comes line by line; Ctrl-K stops it |
+| `wizard` | HTWizard + HTStepper: an invoice in three steps, a check on each |
+| `hexview` | HTHexView + HTBreadcrumb: a file in hex, its path to click |
 | `get` | HTGet with PICTURE / VALID / WHEN |
 | `layout` / `hbox_layout` / `grid_layout` | Layout managers |
 | `editor` | HTLineEdit + HTTextEdit |

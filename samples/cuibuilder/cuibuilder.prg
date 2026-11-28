@@ -524,29 +524,16 @@ RETURN
 
 STATIC PROCEDURE cb_New()
 
-    LOCAL a, cFile, nKind
+    LOCAL cFile, nKind := 0
 
     IF ! cb_CanClose()
         RETURN
     ENDIF
-    a := cb_FileDlg( "New project: the name of the .hwprj file", hb_cwd(), "*.hwprj", .F., .T. )
-    IF Len( a ) == 0
+    IF ! cb_NewWizard( @cFile, @nKind )
         RETURN
-    ENDIF
-    cFile := a[ 1 ]
-    IF Empty( hb_FNameExt( cFile ) )
-        cFile += ".hwprj"
     ENDIF
     IF hb_FileExists( cFile )
         cb_Open( cFile )
-        RETURN
-    ENDIF
-    nKind := cb_List( "New project " + hb_FNameNameExt( cFile ), ;
-                      { "Harbour-CUI application: a skeleton (main window, menu, status bar)", ;
-                        "Harbour-CUI program: no files yet", ;
-                        "Another program (console, a GUI of its own): no files yet", ;
-                        "Library" }, 1 )
-    IF nKind == 0
         RETURN
     ENDIF
     s_oPF := cb_ProjNew( cFile )
@@ -563,6 +550,114 @@ STATIC PROCEDURE cb_New()
         cb_Save( .F. )
     ENDIF
     cb_Focus( s_oFiles )
+
+RETURN
+
+/* Project - New in steps (HTWizard): the kind, the name and the folder, a summary.
+   .F. = cancelled; cFile, nKind (1 skeleton, 2 Harbour-CUI, 3 other, 4 library) */
+STATIC FUNCTION cb_NewWizard( cFile, nKind )
+
+    LOCAL wiz := HTWizard():new( "New project", 70, 18 ), p, oKind, oName, oDir, aInfo := {}, aKinds, nW, i
+    LOCAL bFile := {|| cb_WizFile( oName:text, oDir:text ) }
+
+    aKinds := { "Harbour-CUI application: a skeleton (main window, menu, status bar)", ;
+                "Harbour-CUI program: no files yet", ;
+                "Another program (console, a GUI of its own): no files yet", ;
+                "Library" }
+    nW := wiz:pageWidth()
+
+    p := wiz:addPage( "Kind" )
+    HTLabel():new( "What do you make?", p ):setGeometry( 0, 0, nW, 1 )
+    oKind := HTListBox():new( p )
+    AEval( aKinds, {| c | oKind:addItem( c ) } )
+    oKind:setCurrentIndex( 1 )
+    oKind:setGeometry( 0, 2, nW, Len( aKinds ) )
+    oKind:onActivated := {|| wiz:next() }
+
+    p := wiz:addPage( "Name" )
+    HTLabel():new( "Name:", p ):setGeometry( 0, 0, 8, 1 )
+    oName := HTLineEdit():new( p )
+    oName:setGeometry( 8, 0, 30, 1 )
+    HTLabel():new( "Folder:", p ):setGeometry( 0, 2, 8, 1 )
+    oDir := HTLineEdit():new( p )
+    oDir:setGeometry( 8, 2, nW - 8, 1 )
+    oDir:setText( hb_cwd() )
+    HTLabel():new( "F4 in the folder chooses it; a folder that does not exist is made.", p ):setGeometry( 0, 4, nW, 1 )
+    wiz:onKey( K_F4, {|| cb_WizDir( wiz, oDir ) } )
+    wiz:setValid( 2, {|| cb_WizCheck( oName:text, oDir:text ) } )
+
+    p := wiz:addPage( "Summary" )
+    FOR i := 1 TO 3
+        AAdd( aInfo, HTLabel():new( "", p ) )
+        ATail( aInfo ):setGeometry( 0, ( i - 1 ) * 2, nW, 1 )
+    NEXT
+    wiz:onPageChanged := {| n | IIF( n == 3, cb_WizSummary( aInfo, Eval( bFile ), aKinds[ oKind:currentIndex() ], ;
+                                                         oKind:currentIndex(), oName:text ), NIL ) }
+
+    IF wiz:exec() != HT_DIALOG_ACCEPTED
+        RETURN .F.
+    ENDIF
+    cFile := Eval( bFile )
+    nKind := oKind:currentIndex()
+    IF ! hb_DirExists( hb_FNameDir( cFile ) ) .AND. hb_DirBuild( hb_FNameDir( cFile ) ) == .F.
+        HTMessageBox():error( "CuiBuilder", "Cannot make the folder " + hb_FNameDir( cFile ) )
+        RETURN .F.
+    ENDIF
+
+RETURN .T.
+
+/* the summary page: what Finish does */
+STATIC PROCEDURE cb_WizSummary( aInfo, cFile, cKind, nKind, cName )
+
+    aInfo[ 1 ]:setText( "Project:  " + cFile )
+    aInfo[ 2 ]:setText( "Kind:     " + cKind )
+    aInfo[ 3 ]:setText( IIF( hb_FileExists( cFile ), "The file exists: Finish opens it.", ;
+                        IIF( nKind == 1, "Finish makes " + Lower( AllTrim( cName ) ) + ".prg with Main and saves the project.", ;
+                             "Finish makes the project; Ins adds the source files, F2 saves." ) ) )
+
+RETURN
+
+/* <folder>/<name>.hwprj */
+STATIC FUNCTION cb_WizFile( cName, cDir )
+
+    cName := AllTrim( cName )
+    cDir := AllTrim( cDir )
+    IF ! Empty( cDir ) .AND. ! Right( cDir, 1 ) $ "/\"
+        cDir += hb_ps()
+    ENDIF
+    IF Lower( hb_FNameExt( cName ) ) == ".hwprj"
+        cName := hb_FNameName( cName )
+    ENDIF
+
+RETURN cDir + cName + ".hwprj"
+
+STATIC FUNCTION cb_WizCheck( cName, cDir )
+    DO CASE
+    CASE Empty( AllTrim( cName ) )
+        HTToast():show( "The name of the project", 1500, HT_CLR_TOAST_WARNING )
+        RETURN .F.
+    CASE Empty( AllTrim( cDir ) )
+        HTToast():show( "The folder of the project", 1500, HT_CLR_TOAST_WARNING )
+        RETURN .F.
+    CASE ! Upper( cb_Ident( AllTrim( cName ) ) ) == Upper( AllTrim( cName ) )
+        HTToast():show( "A name of letters, digits and _ (it is the name of the program too)", 2000, HT_CLR_TOAST_WARNING )
+        RETURN .F.
+    ENDCASE
+RETURN .T.
+
+/* F4 on the Name page: choose the folder */
+STATIC PROCEDURE cb_WizDir( wiz, oDir )
+
+    LOCAL c
+
+    IF wiz:currentPage() != 2
+        RETURN
+    ENDIF
+    c := ht_getExistingDirectory( "The folder of the project", AllTrim( oDir:text ) )
+    IF ! Empty( c )
+        oDir:setText( c )
+        wiz:repaintChild( oDir )
+    ENDIF
 
 RETURN
 

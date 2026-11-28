@@ -107,7 +107,8 @@ In the messages (an HTLogView) F7 / Shift-F7 find, Shift+arrows mark lines and C
 | F10 | the menu (also Alt + the underlined letter, the mouse) |
 | Alt-X | exit |
 
-`Project - New` asks what the project is: a **Harbour-CUI application** gets its skeleton at once -
+`Project - New` is a wizard in three steps (the kind, the name and the folder - F4 chooses it, a
+missing one is made - and a summary). A **Harbour-CUI application** gets its skeleton at once -
 `<name>.prg` with `PROCEDURE Main`, a main window, a menu (File, Help) and a status bar, first in
 the files and ready for Ctrl-F9 - or a Harbour-CUI program, another program, a library without
 files. `Project - Application skeleton (Main)` makes the skeleton for a project that has none; a

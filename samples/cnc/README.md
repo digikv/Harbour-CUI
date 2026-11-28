@@ -73,7 +73,7 @@ of every command. F1 shows all the keys.
 | + / - / * | mark / unmark by a mask (`*.prg`), invert the marks (while the command line is empty) |
 | Ctrl-S, Alt + letter | quick search (Alt-L, F, C, O, R open the menus) |
 | F1 / F2 | help / the commands for the current file |
-| F3 | view (on a folder: its size, files and folders) |
+| F3 | view (on a folder: its size, files and folders); a binary file in hex (F4 switches text / hex, F5 goes to an offset, F7 finds text or hex bytes) |
 | F4 / Shift-F4 | edit / edit a new file, its name in the file dialog (F2 saves, F7 finds, Esc closes) |
 | F5 / F6 | copy / move to the other panel, or to the path typed (folders with everything in them); F4 in the path chooses a folder |
 | Shift-F6 | rename |

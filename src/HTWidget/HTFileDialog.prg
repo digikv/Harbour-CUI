@@ -65,6 +65,7 @@ PROTECTED:
     DATA FlastError     INIT ""
 
     DATA oPath
+    DATA oCrumb
     DATA oSplit
     DATA oTree
     DATA oList
@@ -177,10 +178,16 @@ METHOD PROCEDURE build() CLASS HTFileDialog
     ::oPath:setGeometry( 9, 0, nIW - 8, 1 )
     ::oPath:onChanged := {| n | IIF( ::Fsync .OR. n < 1, NIL, ::goTo( ::oPath:currentData() ) ) }
 
+    /* the folder as parts to click (the mouse; Backspace in the list goes up) */
+    ::oCrumb := HTBreadcrumb():new( self )
+    ::oCrumb:setFocusPolicy( HT_FOCUS_NONE )
+    ::oCrumb:setGeometry( 9, 1, nIW - 8, 1 )
+    ::oCrumb:onSelected := {| c | IIF( ::Fsync, NIL, ::goTo( c ) ) }
+
     /* the folders | the files: drag the bar (the mouse only, Tab moves the focus) */
     ::oSplit := HTSplitter():new( HT_SPLIT_VERTICAL, self )
     ::oSplit:setFocusPolicy( HT_FOCUS_NONE )
-    ::oSplit:setGeometry( 1, 1, nIW, nListH )
+    ::oSplit:setGeometry( 1, 2, nIW, nListH - 1 )
     ::oTree := HTTreeView():new( ::oSplit )
     ::oTree:onLoad := {| o | ::treeKids( o ) }
     ::oTree:onChanged := {| o | IIF( ::Fsync, NIL, ::goTo( o:userData, NIL, .F. ) ) }
@@ -460,6 +467,7 @@ METHOD FUNCTION goTo( cDir, cSelect, lTree ) CLASS HTFileDialog
     ENDIF
     ::showInfo()
     ::repaintWidget( ::oPath )
+    ::repaintWidget( ::oCrumb )
     ::repaintWidget( ::oTree )
     ::repaintWidget( ::oList )
 
@@ -529,6 +537,7 @@ METHOD PROCEDURE syncPath() CLASS HTFileDialog
         NEXT
     ENDIF
     ::oPath:setCurrentIndex( 1 )
+    ::oCrumb:setPath( ::Fdir, ::Fsep )
     ::Fsync := .F.
 
 RETURN

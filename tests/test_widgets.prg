@@ -50,6 +50,9 @@ PROCEDURE Main()
     TestAmountEdit()
     TestCalcEngine()
     TestLogView()
+    TestWizard()
+    TestBreadcrumb()
+    TestHexView()
     TestTreeView()
     TestSplitter()
     TestMarkdown()
@@ -1128,6 +1131,103 @@ STATIC PROCEDURE TestLogView()
     o:runProcess( "exit 3" )
     o:waitProcess( 10000 )
     Assert( "HTLogView: the exit code", o:exitCode() == 3 )
+
+RETURN
+
+STATIC PROCEDURE TestWizard()
+
+    LOCAL wiz := HTWizard():new( "New", 60, 18 ), p1, p2, p3, cName := "", aChg := {}, oSt, oAm, wz2
+
+    p1 := wiz:addPage( "Kind" )
+    p2 := wiz:addPage( "Name" )
+    p3 := wiz:addPage( "Done" )
+    HTLabel():new( "x", p1 ):setGeometry( 0, 0, 5, 1 )
+    wiz:setValid( 2, {|| ! Empty( cName ) } )
+    wiz:onPageChanged := {| n, o | AAdd( aChg, { n, o } ) }
+    wiz:prepare()
+    Assert( "HTWizard: three pages, the first shown", wiz:pageCount() == 3 .AND. wiz:currentPage() == 1 .AND. ;
+            p1:isVisible .AND. ! p2:isVisible .AND. ! p3:isVisible )
+    Assert( "HTWizard: page room", wiz:pageWidth() == 56 .AND. wiz:pageHeight() == 11 )
+    Assert( "HTWizard: Next", wiz:next() .AND. wiz:currentPage() == 2 .AND. p2:isVisible .AND. ! p1:isVisible )
+    Assert( "HTWizard: an invalid page stays", ! wiz:next() .AND. wiz:currentPage() == 2 )
+    cName := "abc"
+    Assert( "HTWizard: valid moves on, Finish on the last", wiz:next() .AND. wiz:currentPage() == 3 .AND. ;
+            "Finish" $ wiz:nextButton():text )
+    Assert( "HTWizard: Back", wiz:back() .AND. wiz:currentPage() == 2 )
+    Assert( "HTWizard: onPageChanged", Len( aChg ) == 4 .AND. aChg[ 1 ][ 1 ] == 1 .AND. aChg[ 2 ][ 2 ] == 1 )
+    oSt := wiz:stepper()
+    Assert( "HTStepper: current and reached", oSt:current() == 2 .AND. oSt:reached() == 3 )
+    Assert( "HTStepper: a tick for a done step", "Kind" $ oSt:text( 100 ) .AND. ! "1 Kind" $ oSt:text( 100 ) .AND. "2 Name" $ oSt:text( 100 ) .AND. "3 Done" $ oSt:text( 100 ) )
+    Assert( "HTStepper: narrow", oSt:text( 12 ) == "Step 2/3: Name" )
+    oSt:text( 100 )
+    Assert( "HTStepper: a step at a column", oSt:stepAt( 0 ) == 1 .AND. oSt:stepAt( Len( oSt:stepLabel( 1 ) ) + 3 ) == 2 )
+    wz2 := HTWizard():new( "Amount", 50, 14 )
+    p1 := wz2:addPage( "Amount" )
+    oAm := HTAmountEdit():new( p1 )
+    oAm:setGeometry( 0, 0, 16, 1 )
+    wz2:addPage( "End" )
+    wz2:setValid( 1, {|| oAm:value() > 0 } )
+    wz2:prepare()
+    oAm:keyEvent( HTKeyEvent():new( Asc( "7" ) ) )
+    Assert( "HTWizard: Next takes the field being typed", wz2:next() .AND. oAm:value() == 7 )
+
+RETURN
+
+STATIC PROCEDURE TestBreadcrumb()
+
+    LOCAL o := HTBreadcrumb():new(), aSel := {}
+
+    o:onSelected := {| c | AAdd( aSel, c ) }
+    o:setPath( "C:\projekti\Harbour-CUI\", "\" )
+    Assert( "HTBreadcrumb: Windows parts", hb_ValToExp( o:parts() ) == hb_ValToExp( { "C:", "projekti", "Harbour-CUI" } ) )
+    Assert( "HTBreadcrumb: the path up to a part", o:pathAt( 1 ) == "C:\" .AND. o:pathAt( 2 ) == "C:\projekti\" )
+    o:setPath( "/home/user/src", "/" )
+    Assert( "HTBreadcrumb: / root", hb_ValToExp( o:parts() ) == hb_ValToExp( { "/", "home", "user", "src" } ) .AND. o:pathAt( 3 ) == "/home/user/" )
+    o:setPath( "//srv/share/data/", "/" )
+    Assert( "HTBreadcrumb: //server/share", o:parts()[ 1 ] == "//srv/share" .AND. o:pathAt( 2 ) == "//srv/share/data/" )
+    o:setPath( "/home/user/src", "/" )
+    o:handleKey( K_LEFT )
+    o:handleKey( K_ENTER )
+    Assert( "HTBreadcrumb: Left + Enter", Len( aSel ) == 1 .AND. aSel[ 1 ] == "/home/user/" )
+    o:handleKey( K_BS )
+    Assert( "HTBreadcrumb: Backspace = up", aSel[ 2 ] == "/home/user/" )
+    Assert( "HTBreadcrumb: all fits", o:text( 40 ) == "/ " + ht_glyph( 0x203A, ">" ) + " home " + ht_glyph( 0x203A, ">" ) + " user " + ht_glyph( 0x203A, ">" ) + " src" )
+    Assert( "HTBreadcrumb: narrow keeps the end", Right( o:text( 12 ), 3 ) == "src" .AND. o:partAt( 0 ) == 0 )
+    Assert( "HTBreadcrumb: partAt", ( o:text( 40 ), o:partAt( 0 ) == 1 .AND. o:partAt( 4 ) == 2 ) )
+
+RETURN
+
+STATIC PROCEDURE TestHexView()
+
+    LOCAL o := HTHexView():new(), c := "", i, cFile := hb_DirTemp() + "ht_hex_test.bin"
+
+    FOR i := 0 TO 255
+        c += hb_BChar( i )
+    NEXT
+    o:resize( 80, 10 )
+    o:setData( c )
+    Assert( "HTHexView: size, byteAt", o:size() == 256 .AND. o:byteAt( 0 ) == 0 .AND. o:byteAt( 255 ) == 255 .AND. o:byteAt( 256 ) == -1 )
+    Assert( "HTHexView: 16 bytes a row", o:bytesPerRow() == 16 .AND. o:bytesPerRow( 60 ) == 8 )
+    Assert( "HTHexView: a row", o:rowText( 4 ) == "00000040  40 41 42 43 44 45 46 47  48 49 4A 4B 4C 4D 4E 4F  @ABCDEFGHIJKLMNO" )
+    o:handleKey( K_DOWN )
+    o:handleKey( K_RIGHT )
+    Assert( "HTHexView: arrows", o:position() == 17 )
+    o:handleKey( K_END )
+    Assert( "HTHexView: End of the row", o:position() == 31 )
+    o:handleKey( K_CTRL_PGDN )
+    Assert( "HTHexView: the end", o:position() == 255 )
+    o:setPosition( 0 )
+    Assert( "HTHexView: find hex", o:find( ht_hexParse( "41 42 43" ), .F. ) == 65 .AND. o:position() == 65 )
+    Assert( "HTHexView: find text", o:find( "XYZ", .T. ) == 88 .AND. o:find( "XYZ", .T. ) == -1 )
+    Assert( "ht_hexParse", ht_hexParse( "0x4D5A" ) == "MZ" .AND. ht_hexParse( "4d 5a" ) == "MZ" .AND. ht_hexParse( "MZ" ) == NIL )
+    Assert( "HTHexView: statusText", "byte 58h = 88" $ o:statusText() )
+    c := Replicate( "a", 70000 ) + "NEEDLE" + Replicate( "b", 70000 )
+    hb_MemoWrit( cFile, c )
+    Assert( "HTHexView: loadFile", o:loadFile( cFile ) .AND. o:size() == 140006 )
+    Assert( "HTHexView: a file across blocks", o:find( "NEEDLE", .F. ) == 70000 .AND. o:bytes( 65530, 10 ) == "aaaaaaaaaa" .AND. ;
+            o:byteAt( 140005 ) == Asc( "b" ) )
+    o:setData( "" )
+    FErase( cFile )
 
 RETURN
 

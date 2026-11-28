@@ -926,9 +926,67 @@ STATIC PROCEDURE cnc_View()
             hb_ntos( aSize[ 3 ] ) + " folders" )
         RETURN
     ENDIF
-    cnc_EditFile( cnc_Path( o, a ), .T. )
+    cnc_ViewFile( cnc_Path( o, a ) )
 
 RETURN
+
+/* F3: text, or hex for a binary file (a NUL in its first 4 KB); F4 switches, as in NC */
+STATIC PROCEDURE cnc_ViewFile( cFile )
+
+    LOCAL lHex := cnc_IsBinary( cFile )
+
+    DO WHILE .T.
+        IF lHex
+            IF ! cnc_HexView( cFile )
+                EXIT
+            ENDIF
+        ELSEIF ! cnc_EditFile( cFile, .T. )
+            EXIT
+        ENDIF
+        lHex := ! lHex
+    ENDDO
+
+RETURN
+
+STATIC FUNCTION cnc_IsBinary( cFile )
+
+    LOCAL h := hb_vfOpen( cFile, FO_READ + FO_SHARED ), c := ""
+
+    IF h != NIL
+        c := hb_vfReadLen( h, 4096 )
+        hb_vfClose( h )
+    ENDIF
+
+RETURN HB_ISSTRING( c ) .AND. hb_BAt( Chr( 0 ), c ) > 0
+
+/* the hex view of a file (HTHexView, any size): F7 find, F5 go to, Tab hex / text;
+   .T. = F4, the text view */
+STATIC FUNCTION cnc_HexView( cFile )
+
+    LOCAL nW := ht_ScreenMaxCol() + 1, nH := ht_ScreenMaxRow() + 1, dlg, oHex, oStat, lText := .F.
+
+    dlg := HTDialog():new()
+    dlg:setWindowTitle( "View (hex): " + cFile )
+    dlg:resize( nW, nH )
+    dlg:move( 0, 0 )
+    oHex := HTHexView():new( dlg )
+    oHex:setGeometry( 0, 0, nW - 2, nH - 3 )
+    IF ! oHex:loadFile( cFile )
+        HTMessageBox():error( "CNC", "Cannot open " + cFile )
+        RETURN .F.
+    ENDIF
+    oStat := HTLabel():new( "", dlg )
+    oStat:setGeometry( 0, nH - 3, nW - 2, 1 )
+    oHex:onCursor := {|| oStat:setText( " " + oHex:statusText() + "   F4 text  F5 go to  F7 find  Esc" ), dlg:repaintChild( oStat ) }
+    oStat:setText( " " + oHex:statusText() + "   F4 text  F5 go to  F7 find  Esc" )
+    dlg:onKey( K_F4, {|| lText := .T., dlg:accept() } )
+    dlg:onKey( K_F3, {|| dlg:accept() } )
+    dlg:onKey( K_F10, {|| dlg:accept() } )
+    dlg:setFocusChild( oHex )
+    dlg:exec()
+    oHex:setData( "" )                          /* closes the file */
+
+RETURN lText
 
 /* { nBytes, nFiles, nFolders } of a folder and its subfolders */
 STATIC FUNCTION cnc_DirSize( cDir )
@@ -1804,18 +1862,22 @@ RETURN
 /*----------------------------------------------------------- viewer / editor */
 
 /* F3 / F4: the editor of CEdit in a window over the panels */
-STATIC PROCEDURE cnc_EditFile( cFile, lView, cTitle )
+/* .T. = F4 in the view: the hex view */
+STATIC FUNCTION cnc_EditFile( cFile, lView, cTitle )
 
     LOCAL oB := CEBuffer():new(), dlg
 
     IF hb_FileExists( cFile )
         IF hb_FSize( cFile ) > 32 * 1024 * 1024
+            IF lView
+                RETURN .T.                       /* too big for the text view: hex */
+            ENDIF
             HTMessageBox():error( "CNC", hb_FNameNameExt( cFile ) + " is bigger than 32 MB" )
-            RETURN
+            RETURN .F.
         ENDIF
         IF ! oB:load( cFile, "SL852" )
             HTMessageBox():error( "CNC", oB:cError )
-            RETURN
+            RETURN .F.
         ENDIF
     ELSE
         oB:cFile := cFile
@@ -1824,9 +1886,10 @@ STATIC PROCEDURE cnc_EditFile( cFile, lView, cTitle )
     oB:lHilite := .T.
     oB:lReadOnly := lView
     dlg := CNCEditDlg():create( oB, IIF( lView, "View: ", "Edit: " ) + hb_defaultValue( cTitle, cFile ), lView )
+    dlg:lHexKey := lView .AND. cTitle == NIL .AND. hb_FileExists( cFile )
     dlg:exec()
 
-RETURN
+RETURN dlg:lToHex
 
 STATIC PROCEDURE cnc_ViewText( cTitle, cText )
 
@@ -1844,6 +1907,8 @@ CLASS CNCEditDlg FROM HTDialog
     DATA oStat
     DATA lView       INIT .T.
     DATA cFind       INIT ""
+    DATA lHexKey     INIT .F.       /* F4 = the hex view */
+    DATA lToHex      INIT .F.
     METHOD create( oBuf, cTitle, lView )
     METHOD keyEvent( keyEvent )
     METHOD status()
@@ -1879,7 +1944,7 @@ METHOD status() CLASS CNCEditDlg
 
     c := " Ln " + hb_ntos( oB:nRow ) + "/" + hb_ntos( oB:lineCount() ) + "  Col " + hb_ntos( oB:nCol ) + ;
          IIF( ! ::lView .AND. oB:isModified(), "  *", "" ) + ;
-         IIF( ::lView, "   F7 find  Shift-F7 next  Esc / F3 close", "   F2 save  F7 find  Shift-F7 next  Esc close" )
+         IIF( ::lView, IIF( ::lHexKey, "   F4 hex", "" ) + "   F7 find  Shift-F7 next  Esc / F3 close", "   F2 save  F7 find  Shift-F7 next  Esc close" )
     ::oStat:setText( c )
     ::repaintChild( ::oStat )
 
@@ -1941,6 +2006,11 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CNCEditDlg
     CASE nKey == K_F2 .AND. ! ::lView
         keyEvent:accept()
         ::save()
+        RETURN
+    CASE nKey == K_F4 .AND. ::lView .AND. ::lHexKey
+        keyEvent:accept()
+        ::lToHex := .T.
+        ::accept()
         RETURN
     CASE nKey == K_F7
         keyEvent:accept()
