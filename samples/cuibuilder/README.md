@@ -88,6 +88,7 @@ are there (`family=msvc` / `bcc`), not tried yet.
 
 The bars between Source files and Options, and above Messages, are splitters: drag them with
 the mouse. Their places are kept in `cuibuild.ini` (`[VIEW] files=`, `messages=`).
+In the messages (an HTLogView) F7 / Shift-F7 find, Shift+arrows mark lines and Ctrl-C copies them.
 
 | Key | Command |
 |---|---|

@@ -19,7 +19,7 @@ Older standalone CUI helpers (`win.prg`, `cui.ch`) are kept under [`legacy/`](le
 
 ## Features
 
-**40 widgets** covering forms, data display, navigation, charts and feedback:
+**41 widgets** covering forms, data display, navigation, charts and feedback:
 
 | Category | Widgets |
 |----------|---------|
@@ -30,7 +30,7 @@ Older standalone CUI helpers (`win.prg`, `cui.ch`) are kept under [`legacy/`](le
 | Business | HTSplitter (draggable panes), HTMarkdownView (help / README preview), HTCommandPalette (type-to-run, like Ctrl+P), HTPropertyGrid (Name \| Value inspectors) |
 | Menus | HTMenuBar (`&` hot keys, Alt+letter, action shortcuts), HTMenu, HTContextMenu, HTAction |
 | Layout | HTVBoxLayout, HTHBoxLayout, HTGridLayout |
-| Display | HTLabel, HTFrame, HTProgressBar, HTStatusBar, HTSeparator, HTScrollBar, HTTabWidget, HTToolBar |
+| Display | HTLabel, HTFrame, HTProgressBar, HTStatusBar, HTSeparator, HTScrollBar, HTTabWidget, HTToolBar, HTLogView (output that grows: runs a command and shows its output while it runs, no console window; colors by kind - error, warning, ok; follows the end, "N new" when scrolled up; find, F8 next error, Shift+arrows mark, Ctrl-C copy) |
 | Charts | HTSparkline (live values, any height), HTBarChart (labels, compact values) - block characters, eight levels per row |
 | Feedback | HTToast (non-blocking notifications, auto-dismiss, stacking) |
 
@@ -173,6 +173,7 @@ cd samples/hello && hbmk2 hello.prg hbmk.hbm && ./hello
 | `searchbox` | HTSearchBox: firms and accounts found by name, code or tax number (Latin finds Cyrillic) |
 | `datepicker` | HTDatePicker: Serbian, US English and Chinese date fields with their calendars |
 | `amount` | HTAmountEdit: an invoice (quantity, price, discount, total) and the calculator |
+| `logview` | HTLogView: a command typed above runs, its output comes line by line; Ctrl-K stops it |
 | `get` | HTGet with PICTURE / VALID / WHEN |
 | `layout` / `hbox_layout` / `grid_layout` | Layout managers |
 | `editor` | HTLineEdit + HTTextEdit |

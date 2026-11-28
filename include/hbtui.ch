@@ -168,6 +168,15 @@
 #define HT_PROP_GROUP           "group"
 
 /* HTFileDialog modes, HTFileList sort orders */
+/* HTLogView: the kinds of lines (their colors) */
+#define HT_LOG_TEXT     0
+#define HT_LOG_INFO     1
+#define HT_LOG_OK       2
+#define HT_LOG_WARN     3
+#define HT_LOG_ERROR    4
+#define HT_LOG_CMD      5
+#define HT_LOG_TITLE    6
+
 #define HT_FILE_OPEN            1
 #define HT_FILE_SAVE            2
 #define HT_FILE_FOLDER          3

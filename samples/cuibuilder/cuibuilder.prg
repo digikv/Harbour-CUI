@@ -109,7 +109,8 @@ PROCEDURE Main( ... )
     s_oFiles := CBFileList():new( s_oPaneFiles )
     s_oFiles:onActivated := {|| cb_EditCurrent() }
     cb_MakeFields()
-    s_oMsg := CBMsgList():new( s_oPaneMsg )
+    s_oMsg := HTLogView():new( s_oPaneMsg )     /* F7 finds, Shift+arrows mark, Ctrl-C copies */
+    s_oMsg:setMaxLines( 1000000 )               /* its lines go with s_aMsg */
     s_oMsg:onActivated := {| n | cb_MsgOpen( n ) }
     s_oKeys := HTLabel():new( cb_KeysText(), s_oMain )
 
@@ -1144,7 +1145,7 @@ STATIC PROCEDURE cb_DoBuild( nMode )
             n := AScan( s_aMsg, {| x | x[ 2 ] == CB_MSG_ERROR } )
         ENDIF
         IF n > 0
-            s_oMsg:setCurrentIndex( n )
+            s_oMsg:setCurrentLine( n )
         ENDIF
         cb_Focus( s_oMsg )
         s_oMain:repaintChild( s_oMsg )
@@ -1203,9 +1204,9 @@ STATIC PROCEDURE cb_AddMsg( cText, nType, cFile, nLine )
     IF nType == CB_MSG_CMD .AND. ! s_lShowCmd
         RETURN
     ENDIF
-    cText := StrTran( cText, Chr( 9 ), "    " )
+    cText := StrTran( StrTran( StrTran( cText, Chr( 9 ), "    " ), Chr( 13 ), "" ), Chr( 10 ), " " )
     AAdd( s_aMsg, { cText, nType, hb_defaultValue( cFile, "" ), hb_defaultValue( nLine, 0 ) } )
-    s_oMsg:addLine( IIF( nType == CB_MSG_CMD .OR. nType == CB_MSG_OUT, "  ", "" ) + cText, nType )
+    s_oMsg:addLine( IIF( nType == CB_MSG_CMD .OR. nType == CB_MSG_OUT, "  ", "" ) + cText, cb_LogKind( nType ) )
     s_oMain:repaintChild( s_oMsg )
 
 RETURN
@@ -1230,7 +1231,7 @@ RETURN
 /* F8 / Shift-F8: the next / previous message with a file */
 STATIC PROCEDURE cb_NextError( lNext )
 
-    LOCAL n := s_oMsg:currentIndex(), i
+    LOCAL n := s_oMsg:currentLine(), i
 
     i := n
     DO WHILE .T.
@@ -1243,7 +1244,7 @@ STATIC PROCEDURE cb_NextError( lNext )
             EXIT
         ENDIF
     ENDDO
-    s_oMsg:setCurrentIndex( i )
+    s_oMsg:setCurrentLine( i )
     s_oMain:repaintChild( s_oMsg )
     cb_MsgOpen( i )
 
@@ -1823,52 +1824,17 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBMarkList
 RETURN
 
 /* the messages of the build, errors and warnings in color */
-CLASS CBMsgList FROM CBList
-    METHOD addLine( cText, nType )
-    METHOD paintEvent( paintEvent )
-ENDCLASS
+/* the kind of a message as a line of the log (its color) */
+STATIC FUNCTION cb_LogKind( nType )
 
-METHOD PROCEDURE addLine( cText, nType ) CLASS CBMsgList
-    AAdd( ::Fitems, cText )
-    AAdd( ::FitemData, nType )
-    ::FcurrentIndex := Len( ::Fitems )
-RETURN
+    SWITCH nType
+    CASE CB_MSG_ERROR ; RETURN HT_LOG_ERROR
+    CASE CB_MSG_WARN  ; RETURN HT_LOG_WARN
+    CASE CB_MSG_OK    ; RETURN HT_LOG_OK
+    CASE CB_MSG_TITLE ; RETURN HT_LOG_TITLE
+    ENDSWITCH
 
-METHOD PROCEDURE paintEvent( paintEvent ) CLASS CBMsgList
-
-    LOCAL nRows := MaxRow() + 1, nW := MaxCol() + 1, i, nRow := 0, cClr, lFoc := ::hasFocus()
-    LOCAL cNorm := HTTheme():getColor( HT_CLR_LIST_NORMAL ), nCount := Len( ::Fitems )
-
-    HB_SYMBOL_UNUSED( paintEvent )
-    IF ::FcurrentIndex > 0
-        IF ::FcurrentIndex < ::FtopIndex
-            ::FtopIndex := ::FcurrentIndex
-        ENDIF
-        IF ::FcurrentIndex >= ::FtopIndex + nRows
-            ::FtopIndex := ::FcurrentIndex - nRows + 1
-        ENDIF
-    ENDIF
-    FOR i := ::FtopIndex TO Min( ::FtopIndex + nRows - 1, nCount )
-        IF i == ::FcurrentIndex .AND. lFoc
-            cClr := HTTheme():getColor( HT_CLR_LIST_SELECTED )
-        ELSE
-            SWITCH ::FitemData[ i ]
-            CASE CB_MSG_ERROR ; cClr := HTTheme():getColor( HT_CLR_TOAST_ERROR ) ; EXIT
-            CASE CB_MSG_WARN  ; cClr := HTTheme():getColor( HT_CLR_TOAST_WARNING ) ; EXIT
-            CASE CB_MSG_OK    ; cClr := HTTheme():getColor( HT_CLR_TOAST_SUCCESS ) ; EXIT
-            CASE CB_MSG_TITLE ; cClr := HTTheme():getColor( HT_CLR_LIST_SEL_UNFOC ) ; EXIT
-            OTHERWISE         ; cClr := cNorm
-            ENDSWITCH
-        ENDIF
-        DispOutAt( nRow, 0, ht_cellPadR( ht_cellLeft( ::Fitems[ i ], nW ), nW ), cClr )
-        nRow++
-    NEXT
-    DO WHILE nRow < nRows
-        DispOutAt( nRow, 0, Space( nW ), cNorm )
-        nRow++
-    ENDDO
-
-RETURN
+RETURN HT_LOG_TEXT
 
 /* a combo box that can be emptied */
 CLASS CBCombo FROM HTComboBox

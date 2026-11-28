@@ -1362,11 +1362,16 @@ STATIC PROCEDURE cnc_RunLine()
 
 RETURN
 
-/* runs a command and shows what it wrote */
+/* runs a command and shows what it wrote (Options - Show command output: while it runs,
+   else only its exit code) */
 STATIC PROCEDURE cnc_Run( cCmd )
 
     LOCAL cOut := "", cErr := "", nRes
 
+    IF s_hSet[ "output" ]
+        cnc_RunLive( cCmd )
+        RETURN
+    ENDIF
     cnc_Progress( "Running: " + cCmd )
     hb_cwd( cnc_Act():cDir )
 #ifdef __PLATFORM__WINDOWS
@@ -1386,6 +1391,48 @@ STATIC PROCEDURE cnc_Run( cCmd )
         HTToast():show( "Exit code " + hb_ntos( nRes ) + " - Ctrl-W: the output", 2000, ;
                         IIF( nRes == 0, HT_CLR_TOAST_SUCCESS, HT_CLR_TOAST_INFO ) )
     ENDIF
+
+RETURN
+
+/* the command in a full screen HTLogView: its output while it runs; Esc / Ctrl-K stops
+   it, Esc then closes; F7 finds, Shift+arrows mark, Ctrl-C copies */
+STATIC PROCEDURE cnc_RunLive( cCmd )
+
+    LOCAL nW := ht_ScreenMaxCol() + 1, nH := ht_ScreenMaxRow() + 1, dlg, oLog, oStat
+    LOCAL cDir := cnc_Act():cDir, nStart := hb_MilliSeconds()
+
+    dlg := HTDialog():new()
+    dlg:setWindowTitle( "Command: " + cCmd )
+    dlg:resize( nW, nH )
+    dlg:move( 0, 0 )
+    oLog := HTLogView():new( dlg )
+    oLog:setGeometry( 0, 0, nW - 2, nH - 3 )
+    oStat := HTLabel():new( " Running ...   Esc / Ctrl-K stops it", dlg )
+    oStat:setGeometry( 0, nH - 3, nW - 2, 1 )
+    oLog:addLine( cDir + "> " + cCmd, HT_LOG_CMD )
+    dlg:onKey( K_ESC, {|| IIF( oLog:isRunning(), oLog:kill(), dlg:reject() ) } )
+    dlg:onKey( K_CTRL_K, {|| oLog:kill() } )
+    dlg:setFocusChild( oLog )
+    oLog:runProcess( cCmd, cDir, {| n | cnc_RunDone( oLog, oStat, dlg, n, nStart ) } )
+    dlg:exec()
+    oLog:kill()                                 /* closed with the mouse while running */
+    s_cOutCmd := cCmd
+    s_cOutput := oLog:text()
+    cnc_Reread()
+
+RETURN
+
+STATIC PROCEDURE cnc_RunDone( oLog, oStat, dlg, nExit, nStart )
+
+    LOCAL cTime := hb_ntos( Round( ( hb_MilliSeconds() - nStart ) / 1000, 1 ) ) + " s"
+
+    IF nExit == -2
+        oLog:addLine( "[stopped, " + cTime + "]", HT_LOG_ERROR )
+    ELSE
+        oLog:addLine( "[exit code " + hb_ntos( nExit ) + ", " + cTime + "]", IIF( nExit == 0, HT_LOG_OK, HT_LOG_ERROR ) )
+    ENDIF
+    oStat:setText( " Esc closes   F7 find   F8 next error   Shift+arrows mark   Ctrl-C copy   (Ctrl-W shows it again)" )
+    dlg:repaintChild( oStat )
 
 RETURN
 

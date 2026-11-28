@@ -49,6 +49,7 @@ PROCEDURE Main()
     TestDatePicker()
     TestAmountEdit()
     TestCalcEngine()
+    TestLogView()
     TestTreeView()
     TestSplitter()
     TestMarkdown()
@@ -1064,6 +1065,69 @@ STATIC PROCEDURE CalcKeys( e, cKeys )
     FOR EACH c IN cKeys
         e:key( c )
     NEXT
+
+RETURN
+
+STATIC PROCEDURE TestLogView()
+
+    LOCAL o := HTLogView():new(), aAct := {}, aSeen := {}, i, lOk
+
+    o:resize( 40, 5 )
+    o:onActivated := {| n, x | AAdd( aAct, { n, x } ) }
+    o:addLine( "Compiling a.prg" )
+    o:addLine( "a.prg(12) Error E0030  Syntax error", NIL, { "a.prg", 12 } )
+    o:addLine( "b.c:5: warning: unused" )
+    o:addLine( "Done", HT_LOG_OK )
+    Assert( "HTLogView: lines and kinds", o:lineCount() == 4 .AND. o:lineKind( 1 ) == HT_LOG_TEXT .AND. ;
+            o:lineKind( 2 ) == HT_LOG_ERROR .AND. o:lineKind( 3 ) == HT_LOG_WARN .AND. o:lineKind( 4 ) == HT_LOG_OK )
+    Assert( "HTLogView: follows the end", o:currentLine() == 4 .AND. o:isFollowing() )
+    o:handleKey( K_UP, .F., .F. )
+    o:handleKey( K_UP, .F., .F. )
+    o:addLine( "more" + Chr( 10 ) + "and more" )
+    Assert( "HTLogView: scrolled up it stays, counts the new", o:currentLine() == 2 .AND. o:newLines() == 2 .AND. o:lineCount() == 6 )
+    o:handleKey( K_ENTER, .F., .F. )
+    Assert( "HTLogView: Enter gives the line and its data", Len( aAct ) == 1 .AND. aAct[ 1 ][ 1 ] == 2 .AND. aAct[ 1 ][ 2 ][ 2 ] == 12 )
+    o:handleKey( K_END, .F., .F. )
+    Assert( "HTLogView: End follows again", o:isFollowing() .AND. o:newLines() == 0 )
+    o:handleKey( K_HOME, .F., .F. )
+    Assert( "HTLogView: F8 = the next error / warning", o:nextOfKind() == 2 .AND. o:nextOfKind() == 3 .AND. o:nextOfKind() == 0 )
+    Assert( "HTLogView: find (case-insensitive)", o:find( "DONE" ) == 4 .AND. o:find( "nothing" ) == 0 .AND. o:currentLine() == 4 )
+    o:setCurrentLine( 1 )
+    o:handleKey( K_DOWN, .T., .F. )
+    o:handleKey( K_DOWN, .T., .F. )
+    Assert( "HTLogView: Shift marks lines", o:markedRange()[ 1 ] == 1 .AND. o:markedRange()[ 2 ] == 3 .AND. ;
+            o:selectedText() == "Compiling a.prg" + hb_eol() + "a.prg(12) Error E0030  Syntax error" + hb_eol() + "b.c:5: warning: unused" )
+    o:handleKey( K_DOWN, .F., .F. )
+    Assert( "HTLogView: a move without Shift unmarks", o:selectedText() == "Done" )
+
+    o:clear()
+    o:append( "first li" )
+    Assert( "HTLogView: an open line is shown", o:lineCount() == 1 .AND. o:lineText( 1 ) == "first li" )
+    o:append( "ne" + Chr( 13 ) + Chr( 10 ) + "error: x" + Chr( 10 ) + "par" )
+    Assert( "HTLogView: append joins the pieces", o:lineCount() == 3 .AND. o:lineText( 1 ) == "first line" .AND. ;
+            o:lineKind( 2 ) == HT_LOG_ERROR .AND. o:lineText( 3 ) == "par" )
+    o:flush()
+    o:append( "t" )
+    Assert( "HTLogView: flush ends the open line", o:lineCount() == 4 .AND. o:lineText( 4 ) == "t" )
+
+    o:clear()
+    o:setMaxLines( 100 )
+    FOR i := 1 TO 150
+        o:addLine( "line " + hb_ntos( i ) )
+    NEXT
+    Assert( "HTLogView: at most maxLines", o:lineCount() == 100 .AND. o:lineText( 1 ) == "line 51" .AND. o:currentLine() == 100 )
+
+    o:clear()
+    o:classify := {| c | IIF( Left( c, 1 ) == "=", HT_LOG_TITLE, HT_LOG_TEXT ) }
+    o:onLine := {| c | AAdd( aSeen, c ) }
+    lOk := o:runProcess( "echo one&& echo = two" )
+    Assert( "HTLogView: runProcess starts", lOk .AND. o:isRunning() )
+    Assert( "HTLogView: the process ends", o:waitProcess( 10000 ) .AND. ! o:isRunning() .AND. o:exitCode() == 0 )
+    Assert( "HTLogView: its output, classified", o:lineCount() >= 2 .AND. AllTrim( o:lineText( 1 ) ) == "one" .AND. ;
+            o:lineKind( 2 ) == HT_LOG_TITLE .AND. Len( aSeen ) >= 2 )
+    o:runProcess( "exit 3" )
+    o:waitProcess( 10000 )
+    Assert( "HTLogView: the exit code", o:exitCode() == 3 )
 
 RETURN
 

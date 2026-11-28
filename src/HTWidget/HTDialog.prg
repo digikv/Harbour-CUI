@@ -251,8 +251,8 @@ RETURN
  */
 METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTDialog
 
-    /* ESC closes the dialog */
-    IF keyEvent:key = K_ESC
+    /* ESC closes the dialog, unless the program bound it (onKey( K_ESC, ... )) */
+    IF keyEvent:key = K_ESC .AND. ( ::FonKeyBindings == NIL .OR. ! hb_HHasKey( ::FonKeyBindings, K_ESC ) )
         ::reject()
         keyEvent:accept()
         RETURN
