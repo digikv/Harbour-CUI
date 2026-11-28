@@ -91,7 +91,10 @@ HTBase
       HTFileDialog (HTDialog: HT_FILE_OPEN / SAVE / FOLDER; HTTreeView of folders | HTFileList in an
                     HTSplitter, recent-folder combo, Name, Type = filters; ht_getOpenFileName(s),
                     ht_getSaveFileName, ht_getExistingDirectory; setDirBlock() = other file sources
-                    (LetoDB), paths via normalize/resolve/rootOf, prepare() builds without exec)
+                    (LetoDB), paths via normalize/resolve/rootOf, prepare() builds without exec;
+                    with marks the Name stays empty and OK takes the marked files. Used by CEdit
+                    ce_FileDialog, CuiBuilder cb_FileDlg ([VIEW] dirs= = recent folders), CBro
+                    FileDialog (LetoDB through setDirBlock + LetoFiles) / AskFile, CNC)
       HTFileList (columns Name/Size/Date, sort, marks, type-to-find; onChanged/onActivated/onParent)
       HTTabWidget, HTToolBar
       HTTheme (singleton: named themes with palettes; Classic/Blue/Light/Dark/Amber from
@@ -504,6 +507,8 @@ samples/          Demo applications (human-facing, require a display)
                   net view (Windows). cncwin.c CNC_RUNHIDDEN: commands with CREATE_NO_WINDOW (hb_processRun
                   opened a black console window). Test FTP: WSL python3-pyftpdlib on port 2121.
                   Alt-F10 = cnc_DirTree(): HTTreeView of the drive's folders in a dialog (lazy onLoad).
+                  Shift-F4 = HTFileDialog (save mode); cnc_Input( ..., lFolder ): F4 = ht_getExistingDirectory
+                  (Copy/Move target, Ctrl-F1/F2); the folder history s_aHist = the dialog's recent folders.
   cuibuilder/     CuiBuilder: builds Harbour programs / libraries like HwBuilder (Kresin), written from scratch
                   (own cuibuilder.hbp + cuibc.hbp + build.bat/.sh; dual license like cbro). cbengine.prg = the
                   engine (no UI): cuibuild.ini (sections of hwbuild.ini; %APPDATA%\CuiBuilder or

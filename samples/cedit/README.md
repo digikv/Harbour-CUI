@@ -40,8 +40,8 @@ command. F1 shows the keys in the editor.
 
 | Key | Command |
 |---|---|
-| F2 / Shift-F2 | save / save as |
-| F4 / Ctrl-F4 | open (recent files) / open file |
+| F2 / Shift-F2 | save / save as (the file dialog) |
+| F4 / Ctrl-F4 | open (recent files) / open file: the file dialog (folder tree, the files in columns, types; a name that does not exist opens a new file) |
 | Shift-F4 | new file |
 | F12, Ctrl-Tab, Shift-Tab | list of open files, next, previous (also the tabs under the menu) |
 | F10, Esc | close the file (the last one ends CEdit); Esc first cancels a selection |

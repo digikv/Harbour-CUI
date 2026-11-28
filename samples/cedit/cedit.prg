@@ -627,7 +627,7 @@ STATIC FUNCTION ce_SaveBuffer( oB, lAs )
     ENDIF
     cFile := oB:cFile
     IF lAs .OR. Empty( cFile )
-        cFile := ce_FileDialog( "Save as", IIF( Empty( cFile ), "", cFile ) )
+        cFile := ce_FileDialog( "Save as", IIF( Empty( cFile ), "", cFile ), .T. )
         IF Empty( cFile )
             RETURN .F.
         ENDIF
@@ -696,7 +696,7 @@ STATIC PROCEDURE ce_CmdOpen()
 
     LOCAL oB := ce_Cur(), cFile
 
-    cFile := ce_FileDialog( "Open file", IIF( oB != NIL .AND. ! Empty( oB:cFile ), hb_FNameDir( oB:cFile ), "" ) )
+    cFile := ce_FileDialog( "Open file", IIF( oB != NIL .AND. ! Empty( oB:cFile ), hb_FNameDir( oB:cFile ), "" ), .F. )
     IF ! Empty( cFile )
         ce_OpenFile( cFile )
     ENDIF
@@ -1562,99 +1562,34 @@ RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, AllTrim( oEdit:text ), "" )
 /* file name: a list of the folder (Enter on a folder goes into it, on a file
    takes it) and an input line (a name, a path, or a folder + Enter);
    returns the full path, "" = cancelled */
-STATIC FUNCTION ce_FileDialog( cTitle, cStart )
+/* HTFileDialog: open (a name that does not exist opens as a new file) or
+   save as (ce_SaveBuffer asks before replacing); the folders of the recent
+   files are its recent folders */
+STATIC FUNCTION ce_FileDialog( cTitle, cStart, lSave )
 
-    LOCAL dlg, oLbl, oName, oList, nW, nH, cResult := ""
-    LOCAL cDir := hb_FNameDir( cStart ), cName := hb_FNameNameExt( cStart )
-    LOCAL bTake
+    LOCAL dlg, aDirs := {}, a, c
 
-    IF Empty( cDir ) .OR. ! hb_DirExists( cDir )
-        cDir := hb_cwd()
-    ENDIF
-    cDir := hb_DirSepAdd( cDir )
-
-    nW := Min( 76, ht_ScreenMaxCol() - 3 )
-    nH := Min( 22, ht_ScreenMaxRow() - 2 )
-
-    dlg := HTDialog():new()
-    dlg:setWindowTitle( cTitle )
-    dlg:resize( nW, nH )
-    dlg:move( Int( ( ht_ScreenMaxCol() + 1 - nW ) / 2 ), Int( ( ht_ScreenMaxRow() + 1 - nH ) / 2 ) )
-
-    oLbl := HTLabel():new( "", dlg )
-    oLbl:setGeometry( 1, 0, nW - 4, 1 )
-    oName := CEPathEdit():new( dlg )
-    oName:setGeometry( 1, 1, nW - 4, 1 )
-    oName:setText( cName )
-    oList := HTListBox():new( dlg )
-    oList:setGeometry( 1, 3, nW - 4, nH - 7 )
-
-    /* a name: a folder -> into it; else the file -> done */
-    bTake := {| cTxt, cPath |
-        cTxt := AllTrim( cTxt )
-        IF Empty( cTxt )
-            RETURN NIL
+    FOR EACH a IN s_aRecent
+        c := hb_FNameDir( a[ 1 ] )
+        IF ! Empty( c ) .AND. AScan( aDirs, {| x | ce_SameFile( x, c ) } ) == 0
+            AAdd( aDirs, c )
         ENDIF
-        cPath := IIF( ce_IsAbsolute( cTxt ), cTxt, cDir + cTxt )
-        IF hb_DirExists( cPath )
-            cDir := IIF( cTxt == "..", ce_ParentDir( cDir ), hb_DirSepAdd( hb_DirSepToOS( cPath ) ) )
-            ce_FillDir( oList, oLbl, cDir )
-            oName:setText( "" )
-            dlg:repaint()
+    NEXT
+    ht_fileDialogSetRecent( aDirs )
+    dlg := HTFileDialog():new( cTitle, IIF( lSave, HT_FILE_SAVE, HT_FILE_OPEN ) )
+    dlg:setFilters( { "All files (*)", "Harbour (*.prg;*.ch;*.hbp;*.hbm;*.hbc)", ;
+                      "C / C++ (*.c;*.h;*.cpp;*.hpp)", "Text (*.txt;*.md;*.ini;*.log)" } )
+    dlg:setMustExist( .F. )
+    dlg:setConfirmOverwrite( .F. )
+    IF ! Empty( cStart )
+        IF hb_DirExists( cStart )
+            dlg:setDirectory( cStart )
         ELSE
-            cResult := cPath
-            dlg:accept()
-        ENDIF
-        RETURN NIL
-    }
-    oName:bEnter := {|| Eval( bTake, oName:text ) }
-    oList:onActivated := {|| Eval( bTake, oList:currentData() ) }
-    oList:onChanged := {|| IIF( HB_ISSTRING( oList:currentData() ) .AND. ! hb_DirExists( cDir + oList:currentData() ), ;
-                                ( oName:setText( oList:currentData() ), dlg:repaintChild( oName ) ), NIL ) }
-
-    ce_FillDir( oList, oLbl, cDir )
-    dlg:addButtonBar( "OK", "Cancel" )
-
-    IF dlg:exec() == HT_DIALOG_ACCEPTED .AND. Empty( cResult ) .AND. ! Empty( oName:text )
-        cResult := IIF( ce_IsAbsolute( AllTrim( oName:text ) ), AllTrim( oName:text ), cDir + AllTrim( oName:text ) )
-        IF hb_DirExists( cResult )
-            cResult := ""
+            dlg:setFileName( cStart )
         ENDIF
     ENDIF
 
-RETURN cResult
-
-STATIC PROCEDURE ce_FillDir( oList, oLbl, cDir )
-
-    LOCAL aDirs := {}, aFiles := {}, a
-
-    FOR EACH a IN Directory( cDir + hb_osFileMask(), "D" )
-        IF a[ 1 ] == "." .OR. a[ 1 ] == ".."
-            LOOP
-        ENDIF
-        IF "D" $ a[ 5 ]
-            AAdd( aDirs, a[ 1 ] )
-        ELSE
-            AAdd( aFiles, { a[ 1 ], a[ 2 ] } )
-        ENDIF
-    NEXT
-    ASort( aDirs, , , {| x, y | Upper( x ) < Upper( y ) } )
-    ASort( aFiles, , , {| x, y | Upper( x[ 1 ] ) < Upper( y[ 1 ] ) } )
-
-    oList:clear()
-    IF ! ce_IsRoot( cDir )
-        oList:addItem( "[..]", ".." )
-    ENDIF
-    FOR EACH a IN aDirs
-        oList:addItem( "[" + a + "]", a )
-    NEXT
-    FOR EACH a IN aFiles
-        oList:addItem( ht_cellPadR( a[ 1 ], Max( 10, oList:width - 14 ) ) + Str( a[ 2 ], 12 ), a[ 1 ] )
-    NEXT
-    oList:setCurrentIndex( 1 )
-    oLbl:setText( cDir )
-
-RETURN
+RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, dlg:selectedFile(), "" )
 
 /* input line of a dialog: Enter runs bEnter (not the next field) */
 CLASS CEPathEdit FROM HTLineEdit
@@ -1685,15 +1620,6 @@ STATIC FUNCTION ce_FullPath( cFile )
 RETURN cFile
 
 /* "C:\a\b\" -> "C:\a\" */
-STATIC FUNCTION ce_ParentDir( cDir )
-
-    LOCAL cUp := hb_FNameDir( Left( cDir, Len( cDir ) - 1 ) )
-
-RETURN IIF( Empty( cUp ), cDir, cUp )
-
-STATIC FUNCTION ce_IsRoot( cDir )
-RETURN Len( cDir ) <= 3 .AND. ( SubStr( cDir, 2, 1 ) == ":" .OR. cDir == hb_ps() )
-
 STATIC FUNCTION ce_SameFile( c1, c2 )
 #ifdef __PLATFORM__WINDOWS
 RETURN ! Empty( c1 ) .AND. Lower( c1 ) == Lower( c2 )

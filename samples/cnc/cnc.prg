@@ -630,7 +630,7 @@ RETURN
 /* D, Ctrl-F1 / Ctrl-F2: type a folder */
 STATIC PROCEDURE cnc_ChDir( n )
 
-    LOCAL o := s_aPanel[ n ], cDir := cnc_Input( "Change directory", IIF( o:isNet(), "FTP folder:", "Directory:" ), o:cDir )
+    LOCAL o := s_aPanel[ n ], cDir := cnc_Input( "Change directory", IIF( o:isNet(), "FTP folder:", "Directory:" ), o:cDir, ! o:isNet() )
 
     IF Empty( cDir )
         RETURN
@@ -969,11 +969,11 @@ STATIC PROCEDURE cnc_Edit( lNew )
         RETURN
     ENDIF
     IF lNew
-        cName := cnc_Input( "Edit new file", "File name:", "" )
+        cName := cnc_NewFileName( o:cDir )
         IF Empty( cName )
             RETURN
         ENDIF
-        cnc_EditFile( cnc_FullPath( cName ), .F. )
+        cnc_EditFile( cName, .F. )
         o:read( o:cDir, hb_FNameNameExt( cName ) )
         o:refresh()
         RETURN
@@ -1002,7 +1002,7 @@ STATIC PROCEDURE cnc_CopyMove( lMove )
         RETURN
     ENDIF
     cWhat := IIF( Len( aList ) == 1, '"' + aList[ 1 ][ F_NAME ] + '"', hb_ntos( Len( aList ) ) + " files" )
-    cTo := cnc_Input( IIF( lMove, "Rename / move", "Copy" ), IIF( lMove, "Move ", "Copy " ) + cWhat + " to:", oDst:cDir )
+    cTo := cnc_Input( IIF( lMove, "Rename / move", "Copy" ), IIF( lMove, "Move ", "Copy " ) + cWhat + " to:", oDst:cDir, .T. )
     IF Empty( cTo )
         RETURN
     ENDIF
@@ -2012,12 +2012,13 @@ FUNCTION cnc_List( cTitle, aItems, nCurrent )
 RETURN nResult
 
 /* one line of input; returns the text, "" = cancelled */
-FUNCTION cnc_Input( cTitle, cLabel, cInit )
+/* one line of input; lFolder: F4 chooses a folder in HTFileDialog */
+FUNCTION cnc_Input( cTitle, cLabel, cInit, lFolder )
 
-    LOCAL dlg, oEdit, nW := Min( 72, ht_ScreenMaxCol() - 3 ), nH := 6, nL := Min( 30, Len( cLabel ) + 1 )
+    LOCAL dlg, oEdit, nW := Min( 72, ht_ScreenMaxCol() - 3 ), nH := 6, nL := Min( 30, Len( cLabel ) + 1 ), c
 
     dlg := HTDialog():new()
-    dlg:setWindowTitle( cTitle )
+    dlg:setWindowTitle( cTitle + IIF( hb_defaultValue( lFolder, .F. ), "   (F4: choose a folder)", "" ) )
     dlg:resize( nW, nH )
     dlg:move( Int( ( ht_ScreenMaxCol() + 1 - nW ) / 2 ), Int( ( ht_ScreenMaxRow() + 1 - nH ) / 2 ) )
     HTLabel():new( cLabel, dlg ):setGeometry( 1, 1, nL, 1 )
@@ -2025,9 +2026,30 @@ FUNCTION cnc_Input( cTitle, cLabel, cInit )
     oEdit:setGeometry( nL + 2, 1, nW - nL - 5, 1 )
     oEdit:setText( cInit )
     oEdit:bEnter := {|| dlg:accept() }
+    IF hb_defaultValue( lFolder, .F. )
+        dlg:onKey( K_F4, {|| cnc_DlgRecent(), ;
+                             c := ht_getExistingDirectory( cTitle, cnc_FullPath( IIF( Empty( oEdit:text ), cInit, oEdit:text ) ) ), ;
+                             IIF( Empty( c ), NIL, ( oEdit:setText( c ), dlg:repaintChild( oEdit ) ) ) } )
+    ENDIF
     dlg:addButtonBar( "OK", "Cancel" )
 
 RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, AllTrim( oEdit:text ), "" )
+
+/* Shift-F4: the name of a new file (an existing one is just edited) */
+STATIC FUNCTION cnc_NewFileName( cDir )
+
+    LOCAL dlg := HTFileDialog():new( "Edit new file", HT_FILE_SAVE )
+
+    cnc_DlgRecent()
+    dlg:setConfirmOverwrite( .F. )
+    dlg:setDirectory( cDir )
+
+RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, dlg:selectedFile(), "" )
+
+/* the folders visited are the recent folders of the file dialog */
+STATIC PROCEDURE cnc_DlgRecent()
+    ht_fileDialogSetRecent( s_aHist )
+RETURN
 
 STATIC PROCEDURE cnc_Theme()
 

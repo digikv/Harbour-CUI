@@ -3008,15 +3008,10 @@ RETURN
 
 STATIC PROCEDURE ChangeDirectory()
 
-    LOCAL aAsk := { { "Directory:", PadR( hb_cwd(), 200 ), "@S50" } }, cDir
+    LOCAL cDir := ht_getExistingDirectory( "Change Directory", hb_cwd() )
 
-    IF Ask( "Change Directory", aAsk )
-        cDir := AllTrim( aAsk[ 1 ][ 2 ] )
-        IF hb_DirExists( cDir )
-            hb_cwd( cDir )
-        ELSE
-            Warn( cDir + ": directory not found" )
-        ENDIF
+    IF ! Empty( cDir )
+        hb_cwd( cDir )
     ENDIF
 
 RETURN
@@ -3874,15 +3869,6 @@ RETURN 0
 STATIC PROCEDURE ShowText( cTitle, aLines )
     ShowLines( cTitle, aLines )
 RETURN
-
-STATIC FUNCTION IsDirItem( c )
-RETURN HB_ISSTRING( c ) .AND. Right( c, 1 ) $ "\/"
-
-STATIC FUNCTION SubDir( cDir, cItem )
-    IF cItem == ".." + hb_ps()
-        RETURN hb_FNameDir( Left( cDir, Len( cDir ) - 1 ) )
-    ENDIF
-RETURN cDir + cItem
 
 STATIC FUNCTION ArraySkip( aRec, nLen, nRequest )
 
@@ -5355,24 +5341,13 @@ RETURN ;
 /* a file name to write (in the current directory unless a path is given) */
 STATIC FUNCTION AskFile( cTitle, cDefault, cExt )
 
-    LOCAL aAsk := { { "File:", PadR( cDefault, 120 ), "@S40" } }, cFile
+    LOCAL dlg := HTFileDialog():new( cTitle, HT_FILE_SAVE )
 
-    IF ! Ask( cTitle, aAsk )
-        RETURN ""
-    ENDIF
-    cFile := AllTrim( aAsk[ 1 ][ 2 ] )
-    IF Empty( cFile )
-        RETURN ""
-    ENDIF
-    IF Empty( hb_FNameExt( cFile ) )
-        cFile += cExt
-    ENDIF
-    cFile := FullPath( cFile )
-    IF hb_FileExists( cFile ) .AND. ! Confirm( hb_FNameNameExt( cFile ) + " exists - overwrite it?" )
-        RETURN ""
-    ENDIF
+    dlg:setFilters( "*" + cExt )
+    dlg:setDefaultSuffix( SubStr( cExt, 2 ) )
+    dlg:setFileName( FullPath( cDefault ) )
 
-RETURN cFile
+RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, dlg:selectedFile(), "" )
 
 /* values kept for this session (last command, SQL text, view file) */
 STATIC FUNCTION ScriptVar( cKey, xValue )
@@ -5484,90 +5459,23 @@ RETURN oMenu
 
 /*---------------------------------------------------------------- file dialog */
 
-/* BroPlus selection screen: the files of a directory (cSpec may hold several
-   masks: "*.dbf;*.xlsx"), Enter on a directory opens it; cServer = a LetoDB
-   directory "//host:port/dir/" (the server's files); returns the full path
-   or "" */
+/* the files of a directory (cSpec may hold several masks: "*.dbf;*.xlsx") in
+   HTFileDialog; cServer = a LetoDB directory "//host:port/dir/" (the server's
+   files); a name that does not exist yet may be typed (a new SQLite database);
+   returns the full path or "" */
 STATIC FUNCTION FileDialog( cTitle, cSpec, cServer )
 
-    LOCAL cDir := IIF( Empty( cServer ), hb_cwd(), cServer ), cFile := Space( 200 ), cPick
-    LOCAL dlg, oList, oGet, oPath, nRows, nW
+    LOCAL dlg := HTFileDialog():new( cTitle, HT_FILE_OPEN )
 
-    nRows := Max( 5, Min( 20, ht_ScreenMaxRow() - 14 ) )
-    nW := Min( 76, ht_ScreenMaxCol() - 6 )
-    dlg := HTDialog():new( NIL, cTitle + "  " + cSpec )
-    dlg:resize( nW, nRows + 10 )
-    oPath := HTLabel():new( "", dlg )
-    oPath:setGeometry( 1, 1, nW - 4, 1 )
-    oList := HTListBox():new( dlg )
-    oList:setGeometry( 1, 2, nW - 4, nRows )
-    oGet := HTGet():new( dlg )
-    oGet:setup( {| x | IIF( x == NIL, cFile, cFile := x ) }, "File:", "@S" + hb_ntos( nW - 12 ), NIL, NIL, "", NIL, .F., .F., nW - 6 )
-    oGet:move( 1, nRows + 3 )
-    FillFiles( oList, oPath, cDir, cSpec, ! Empty( cServer ) )
-    IF oList:count() > 0 .AND. ! IsDirItem( oList:currentData() )
-        cFile := PadR( oList:currentData(), 200 )
+    dlg:setFilters( cSpec )
+    dlg:setMustExist( .F. )
+    IF ! Empty( cServer )
+        dlg:setDirBlock( {| cDir, cMask | LetoFiles( cDir, cMask ) }, "/", ;
+                         { Left( cServer, At( "/", SubStr( cServer, 3 ) ) + 2 ) } )
+        dlg:setDirectory( cServer )
     ENDIF
 
-    oList:onChanged := {| n | HB_SYMBOL_UNUSED( n ), cPick := oList:currentData(), ;
-        IIF( IsDirItem( cPick ), NIL, ( cFile := PadR( cPick, 200 ), dlg:repaintChild( oGet ) ) ) }
-    oList:onActivated := {| n | HB_SYMBOL_UNUSED( n ), cPick := oList:currentData(), ;
-        IIF( IsDirItem( cPick ), ;
-             ( cDir := SubDir( cDir, cPick ), FillFiles( oList, oPath, cDir, cSpec, ! Empty( cServer ) ), ;
-               dlg:repaintChild( oPath ), dlg:repaintChild( oList ) ), ;
-             ( cFile := PadR( cPick, 200 ), dlg:accept() ) ) }
-    dlg:addButtonBar( "OK", "Cancel" )
-
-    IF dlg:exec() == HT_DIALOG_ACCEPTED .AND. ! Empty( cFile )
-        cFile := AllTrim( cFile )
-        RETURN IIF( ":" $ cFile .OR. Left( cFile, 1 ) $ "\/", cFile, cDir + cFile )
-    ENDIF
-
-RETURN ""
-
-STATIC PROCEDURE FillFiles( oList, oPath, cDir, cSpec, lLeto )
-
-    LOCAL aDirs := {}, aFiles := {}, aEntry, c, cMask, aDir, nW := oList:width - 2, cSep := IIF( lLeto, "/", hb_ps() )
-
-    oList:clear()
-    IF lLeto
-        IF Len( SubStr( cDir, At( "/", SubStr( cDir, 3 ) ) + 3 ) ) > 0
-            oList:addItem( ".." + cSep, ".." + cSep )
-        ENDIF
-    ELSEIF ! ( Len( cDir ) <= 1 .OR. ( Len( cDir ) == 3 .AND. SubStr( cDir, 2, 1 ) == ":" ) )
-        oList:addItem( ".." + cSep, ".." + cSep )
-    ENDIF
-    aDir := IIF( lLeto, LetoFiles( cDir, "*.*" ), Directory( cDir + hb_osFileMask(), "D" ) )
-    FOR EACH aEntry IN aDir
-        IF "D" $ aEntry[ F_ATTR ] .AND. ! aEntry[ F_NAME ] == "." .AND. ! aEntry[ F_NAME ] == ".."
-            AAdd( aDirs, aEntry[ F_NAME ] + cSep )
-        ENDIF
-    NEXT
-    FOR EACH cMask IN hb_ATokens( cSpec, ";" )
-        aDir := IIF( lLeto, LetoFiles( cDir, AllTrim( cMask ) ), Directory( cDir + AllTrim( cMask ) ) )
-        FOR EACH aEntry IN aDir
-            IF ! "D" $ aEntry[ F_ATTR ] .AND. AScan( aFiles, {| a | a[ 1 ] == aEntry[ F_NAME ] } ) == 0
-                AAdd( aFiles, { aEntry[ F_NAME ], aEntry[ F_SIZE ], aEntry[ F_DATE ] } )
-            ENDIF
-        NEXT
-    NEXT
-    ASort( aDirs,,, {| a, b | Upper( a ) < Upper( b ) } )
-    ASort( aFiles,,, {| a, b | Upper( a[ 1 ] ) < Upper( b[ 1 ] ) } )
-    FOR EACH aEntry IN aFiles
-        c := ht_cellPadR( aEntry[ 1 ], Max( 12, nW - 25 ) ) + ;
-             Str( aEntry[ 2 ], 12 ) + "  " + DToC( aEntry[ 3 ] )
-        oList:addItem( c, aEntry[ 1 ] )
-    NEXT
-    FOR EACH c IN aDirs
-        oList:addItem( c, c )
-    NEXT
-    IF oList:count() > 0
-        oList:setCurrentIndex( 1 )
-    ENDIF
-    oPath:setText( "Directory: " + cDir )
-    oPath:setGeometry( 1, 1, nW + 2, 1 )
-
-RETURN
+RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, dlg:selectedFile(), "" )
 
 /* a text window (list output, command output) */
 STATIC PROCEDURE ShowLines( cTitle, aLines )

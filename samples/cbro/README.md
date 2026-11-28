@@ -40,6 +40,9 @@ under the fullscreen window.
 - DBF tables (DBFCDX / DBFNTX) in floating windows, one per table; any data codepage
   (GlobalSet > Data Codepage, `/C:CP852`)
 - LetoDB / LetoDBf servers (`leto://host:port/path/file.dbf`, Ctrl-L lists the server's files)
+- files are chosen in the library's file dialog (HTFileDialog): a folder tree, the files in columns
+  (sort by name, extension, date, size), the types, the recent folders; the files of a LetoDB server
+  are shown in the same dialog
 - SQL: SQLite files and ODBC data sources (Ctrl-Q); SELECT opens a window, other statements run
 - SQLite to DBF (Database menu): the tables of a SQLite database become DBF tables
 - Excel: open a sheet as a table, Copy To / Export writes `.xlsx`, Append From reads a sheet

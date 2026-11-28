@@ -80,6 +80,7 @@ PROCEDURE Main( ... )
     IF ! Empty( s_hSet[ "view" ][ "theme" ] ) .AND. HTTheme():hasTheme( s_hSet[ "view" ][ "theme" ] )
         HTTheme():loadTheme( s_hSet[ "view" ][ "theme" ] )
     ENDIF
+    ht_fileDialogSetRecent( hb_ATokens( hb_HGetDef( s_hSet[ "view" ], "dirs", "" ), "|" ) )
 
     s_oMain := CBMain():new()
     s_oMain:setWindowTitle( "CuiBuilder" )
@@ -1395,6 +1396,8 @@ RETURN
 
 PROCEDURE cb_SaveView()
     s_hSet[ "view" ][ "theme" ] := HTTheme():themeName()
+    s_hSet[ "view" ][ "dirs" ] := ""                   /* the recent folders of the file dialog */
+    AEval( ht_fileDialogRecent(), {| c, n | s_hSet[ "view" ][ "dirs" ] += IIF( n > 1, "|", "" ) + c } )
     IF s_oSplitBody != NIL .AND. Len( s_oSplitBody:sizes() ) == 2 .AND. Len( s_oSplitMsg:sizes() ) == 2
         s_hSet[ "view" ][ "files" ] := hb_ntos( s_oSplitBody:sizes()[ 1 ] )
         s_hSet[ "view" ][ "messages" ] := hb_ntos( s_oSplitMsg:sizes()[ 2 ] )
@@ -1723,147 +1726,21 @@ FUNCTION cb_Input( cTitle, cLabel, cInit )
 
 RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, AllTrim( oEdit:text ), "" )
 
-/* chooses files: folders (Enter goes in), the files of the masks ("*.prg;*.c");
+/* chooses files in HTFileDialog: the files of the masks ("*.prg;*.c");
    lMulti: Space / Ins marks several; lNew: a name that does not exist yet
    may be typed. The full names, {} = cancelled */
 FUNCTION cb_FileDlg( cTitle, cDir, cMasks, lMulti, lNew )
 
-    LOCAL dlg, oList, oName, oPath, nW, nH, aResult := {}, lDone := .F.
+    LOCAL dlg := HTFileDialog():new( cTitle, IIF( lNew, HT_FILE_SAVE, HT_FILE_OPEN ) )
 
-    nW := Min( 90, ht_ScreenMaxCol() - 3 )
-    nH := Min( 30, ht_ScreenMaxRow() - 3 )
-    cDir := cb_DirSep( cb_PathNormal( IIF( Empty( cDir ) .OR. ! hb_DirExists( cDir ), hb_cwd(), cDir ) ) )
-
-    dlg := HTDialog():new()
-    dlg:setWindowTitle( cTitle )
-    dlg:resize( nW, nH )
-    dlg:move( Int( ( ht_ScreenMaxCol() + 1 - nW ) / 2 ), Int( ( ht_ScreenMaxRow() + 1 - nH ) / 2 ) )
-    oPath := HTLabel():new( "", dlg )
-    oPath:setGeometry( 1, 0, nW - 4, 1 )
-    oList := CBFileDlgList():new( dlg )
-    oList:setGeometry( 1, 1, nW - 4, nH - 7 )
-    oList:lMulti := lMulti
-    HTLabel():new( "Name:", dlg ):setGeometry( 1, nH - 5, 6, 1 )
-    oName := CBEdit():new( dlg )
-    oName:setGeometry( 8, nH - 5, nW - 11, 1 )
-
-    oList:bFill := {| d | cDir := d, oPath:setText( ht_cellLeft( d + "  (" + cMasks + ")", nW - 4 ) ), ;
-                          cb_FileDlgFill( oList, d, cMasks ), dlg:repaintChild( oPath ), dlg:repaintChild( oList ) }
-    oList:onActivated := {| n | cb_FileDlgEnter( oList, n, @cDir, @aResult, @lDone, dlg, lNew ) }
-    oList:onChanged := {| n | IIF( n > 0 .AND. oList:itemData( n )[ 2 ] == "F", ;
-                                   ( oName:setText( oList:itemData( n )[ 1 ] ), dlg:repaintChild( oName ) ), NIL ) }
-    oName:bEnter := {|| cb_FileDlgName( oList, oName, @cDir, @aResult, @lDone, dlg, lNew ) }
-    Eval( oList:bFill, cDir )
-    dlg:setFocusChild( IIF( lNew, oName, oList ) )
-    dlg:addButtonBar( "OK", "Cancel" )
-    IF dlg:exec() != HT_DIALOG_ACCEPTED
-        RETURN {}
-    ENDIF
-    IF ! lDone                              /* OK: the marked files, the typed name, the current file */
-        IF lMulti .AND. Len( oList:marked() ) > 0
-            aResult := oList:marked()
-        ELSEIF ! Empty( oName:text )
-            aResult := { cb_Abs( AllTrim( oName:text ), cDir ) }
-        ELSEIF oList:currentIndex() > 0 .AND. oList:currentData()[ 2 ] == "F"
-            aResult := { cDir + oList:currentData()[ 1 ] }
-        ENDIF
+    dlg:setFilters( cMasks )
+    dlg:setMultiSelect( lMulti )
+    dlg:setConfirmOverwrite( .F. )
+    IF ! Empty( cDir ) .AND. hb_DirExists( cDir )
+        dlg:setDirectory( cDir )
     ENDIF
 
-RETURN aResult
-
-STATIC PROCEDURE cb_FileDlgFill( oList, cDir, cMasks )
-
-    LOCAL aDirs := {}, aFiles := {}, a, cMask, c
-
-    oList:clear()
-    oList:cDir := cDir
-    FOR EACH a IN Directory( cDir + hb_osFileMask(), "D" )
-        IF "D" $ a[ 5 ] .AND. ! a[ 1 ] == "." .AND. ! a[ 1 ] == ".."
-            AAdd( aDirs, a[ 1 ] )
-        ENDIF
-    NEXT
-    FOR EACH cMask IN hb_ATokens( cMasks, ";" )
-        FOR EACH a IN Directory( cDir + cMask )
-            IF ! "D" $ a[ 5 ] .AND. AScan( aFiles, {| x | x == a[ 1 ] } ) == 0
-                AAdd( aFiles, a[ 1 ] )
-            ENDIF
-        NEXT
-    NEXT
-    ASort( aDirs,,, {| x, y | Lower( x ) < Lower( y ) } )
-    ASort( aFiles,,, {| x, y | Lower( x ) < Lower( y ) } )
-    IF Len( hb_ATokens( cb_DirNoSep( cDir ), hb_ps() ) ) > 1 .OR. Len( cb_DirNoSep( cDir ) ) > 3
-        oList:addItem( "  [..]", { "..", "D" } )
-    ENDIF
-#ifdef __PLATFORM__WINDOWS
-    IF Len( cb_DirNoSep( cDir ) ) <= 3
-        FOR EACH c IN "CDEFGHIJKLMNOPQRSTUVWXYZ"
-            IF hb_DirExists( c + ":\" )
-                oList:addItem( "  [" + c + ":]", { c + ":\", "V" } )
-            ENDIF
-        NEXT
-    ENDIF
-#endif
-    FOR EACH c IN aDirs
-        oList:addItem( "  [" + c + "]", { c, "D" } )
-    NEXT
-    FOR EACH c IN aFiles
-        oList:addItem( "  " + c, { c, "F" } )
-    NEXT
-
-RETURN
-
-STATIC PROCEDURE cb_FileDlgEnter( oList, n, cDir, aResult, lDone, dlg, lNew )
-
-    LOCAL a := oList:itemData( n ), cUp
-
-    HB_SYMBOL_UNUSED( lNew )
-    DO CASE
-    CASE a[ 2 ] == "V"
-        Eval( oList:bFill, a[ 1 ] )
-    CASE a[ 2 ] == "D" .AND. a[ 1 ] == ".."
-        cUp := cb_DirNoSep( cDir )
-        cUp := cb_DirSep( hb_FNameDir( cUp ) )
-        Eval( oList:bFill, cUp )
-        n := oList:findText( "  [" + hb_FNameNameExt( cb_DirNoSep( cDir ) ) + "]" )
-        oList:setCurrentIndex( Max( 1, n ) )
-        dlg:repaintChild( oList )
-    CASE a[ 2 ] == "D"
-        Eval( oList:bFill, cDir + a[ 1 ] + hb_ps() )
-    OTHERWISE
-        aResult := IIF( oList:lMulti .AND. Len( oList:marked() ) > 0, oList:marked(), { cDir + a[ 1 ] } )
-        lDone := .T.
-        dlg:accept()
-    ENDCASE
-
-RETURN
-
-/* Enter in the name: a folder goes there, a file is chosen */
-STATIC PROCEDURE cb_FileDlgName( oList, oName, cDir, aResult, lDone, dlg, lNew )
-
-    LOCAL c := AllTrim( oName:text ), cF
-
-    IF Empty( c )
-        RETURN
-    ENDIF
-    cF := cb_Abs( c, cDir )
-    IF hb_DirExists( cF )
-        oName:setText( "" )
-        Eval( oList:bFill, cb_DirSep( cF ) )
-        dlg:repaintChild( oName )
-        RETURN
-    ENDIF
-    IF "*" $ c .OR. "?" $ c
-        RETURN
-    ENDIF
-    IF lNew .OR. hb_FileExists( cF )
-        aResult := { cF }
-        lDone := .T.
-        dlg:accept()
-    ELSE
-        HTToast():show( "Not found: " + cF, 1500, HT_CLR_TOAST_WARNING )
-    ENDIF
-
-RETURN
+RETURN IIF( dlg:exec() == HT_DIALOG_ACCEPTED, dlg:selectedFiles(), {} )
 
 /*----------------------------------------------------------- widgets */
 
@@ -1914,33 +1791,15 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBFileList
 
 RETURN
 
-/* the files of the file dialog: Space / Ins marks (lMulti) */
-CLASS CBFileDlgList FROM CBList
+/* a list where Space / Ins marks the items whose data is { x, "F" } (aMarked:
+   their numbers); the fields of the report designer */
+CLASS CBMarkList FROM CBList
     DATA lMulti    INIT .F.
     DATA aMarked   INIT {}
-    DATA cDir      INIT ""
-    DATA bFill
     METHOD keyEvent( keyEvent )
-    METHOD clear()
-    METHOD marked()
 ENDCLASS
 
-METHOD PROCEDURE clear() CLASS CBFileDlgList
-    ::super:clear()
-    ::aMarked := {}
-RETURN
-
-METHOD FUNCTION marked() CLASS CBFileDlgList
-
-    LOCAL a := {}, n
-
-    FOR EACH n IN ::aMarked
-        AAdd( a, ::cDir + ::FitemData[ n ][ 1 ] )
-    NEXT
-
-RETURN a
-
-METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBFileDlgList
+METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBMarkList
 
     LOCAL n := ::FcurrentIndex, i
 
@@ -1948,10 +1807,10 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBFileDlgList
         keyEvent:accept()
         IF ( i := AScan( ::aMarked, n ) ) > 0
             hb_ADel( ::aMarked, i, .T. )
-            ::Fitems[ n ] := "  " + ::FitemData[ n ][ 1 ]
+            ::Fitems[ n ] := "  " + SubStr( ::Fitems[ n ], 3 )
         ELSE
             AAdd( ::aMarked, n )
-            ::Fitems[ n ] := ht_glyph( 0x221A, "*" ) + " " + ::FitemData[ n ][ 1 ]
+            ::Fitems[ n ] := ht_glyph( 0x221A, "*" ) + " " + SubStr( ::Fitems[ n ], 3 )
         ENDIF
         IF n < Len( ::Fitems )
             ::FcurrentIndex++

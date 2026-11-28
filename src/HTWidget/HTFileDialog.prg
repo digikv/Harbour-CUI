@@ -563,7 +563,12 @@ METHOD PROCEDURE showInfo() CLASS HTFileDialog
 RETURN
 
 METHOD PROCEDURE listChanged( aEntry ) CLASS HTFileDialog
-    IF HB_ISARRAY( aEntry ) .AND. ! aEntry[ FE_DIR ] .AND. ::Fmode != HT_FILE_FOLDER
+    IF Len( ::oList:markedNames() ) > 0             /* marked files: they are the choice */
+        IF ! Empty( ::oName:text )
+            ::oName:setText( "" )
+            ::repaintWidget( ::oName )
+        ENDIF
+    ELSEIF HB_ISARRAY( aEntry ) .AND. ! aEntry[ FE_DIR ] .AND. ::Fmode != HT_FILE_FOLDER
         ::oName:setText( aEntry[ FE_NAME ] )
         ::repaintWidget( ::oName )
     ENDIF
@@ -599,7 +604,9 @@ METHOD FUNCTION tryAccept() CLASS HTFileDialog
     cText := AllTrim( ::oName:text )
     aMarked := ::oList:markedNames()
 
-    IF Len( aMarked ) > 0 .AND. ( Empty( cText ) .OR. hb_AScan( aMarked, cText,,, .T. ) > 0 )
+    /* marked files are the choice, unless another name was typed */
+    IF Len( aMarked ) > 0 .AND. ( Empty( cText ) .OR. hb_AScan( aMarked, cText,,, .T. ) > 0 .OR. ;
+       ( ::oList:current() != NIL .AND. ::oList:current()[ FE_NAME ] == cText ) )
         a := {}
         FOR EACH c IN aMarked
             AAdd( a, ::Fdir + c )

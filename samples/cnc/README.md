@@ -74,8 +74,8 @@ of every command. F1 shows all the keys.
 | Ctrl-S, Alt + letter | quick search (Alt-L, F, C, O, R open the menus) |
 | F1 / F2 | help / the commands for the current file |
 | F3 | view (on a folder: its size, files and folders) |
-| F4 / Shift-F4 | edit / edit a new file (F2 saves, F7 finds, Esc closes) |
-| F5 / F6 | copy / move to the other panel, or to the path typed (folders with everything in them) |
+| F4 / Shift-F4 | edit / edit a new file, its name in the file dialog (F2 saves, F7 finds, Esc closes) |
+| F5 / F6 | copy / move to the other panel, or to the path typed (folders with everything in them); F4 in the path chooses a folder |
 | Shift-F6 | rename |
 | F7 / F8 | make a folder / delete |
 | F10 | quit |
@@ -86,7 +86,7 @@ of every command. F1 shows all the keys.
 | Ctrl-R | read the folders again |
 | Ctrl-F7 | find files by a mask in the folder and below |
 | Ctrl-Ins | the full name of the current file to the clipboard |
-| `cd folder`, Ctrl-F1 / Ctrl-F2 | another folder for the active panel (typed) / the left / the right panel |
+| `cd folder`, Ctrl-F1 / Ctrl-F2 | another folder for the active panel (typed, F4 chooses) / the left / the right panel |
 | Alt-F1 / Alt-F2 | drive of the left / right panel (Linux: /, home, /mnt, /media) |
 | Alt-Down | the folders visited |
 | Ctrl-D | the directory hotlist (as in Total Commander): go to a folder, add this one, remove one |

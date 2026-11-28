@@ -326,7 +326,7 @@ METHOD fields() CLASS CBRepDlg
     dlg:setWindowTitle( "Fields (Space marks, Enter adds)" )
     dlg:resize( nW, nH )
     dlg:move( Int( ( ht_ScreenMaxCol() + 1 - nW ) / 2 ), Int( ( ht_ScreenMaxRow() + 1 - nH ) / 2 ) )
-    oL := CBFileDlgList():new( dlg )
+    oL := CBMarkList():new( dlg )
     oL:setGeometry( 1, 1, nW - 4, nH - 3 )
     oL:lMulti := .T.
     FOR EACH a IN aStru

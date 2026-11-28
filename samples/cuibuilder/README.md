@@ -99,7 +99,7 @@ the mouse. Their places are kept in `cuibuild.ini` (`[VIEW] files=`, `messages=`
 | F8 / Shift-F8 | next / previous error: the file in the editor, the cursor on the line |
 | Enter on a message | the file of an error at its line; a long message whole |
 | F2 / F3 | save / open a project (`Project - New`, `Recent`, `Save as` in the menu) |
-| Ins / Del | add files (Space or Ins marks several) / remove a file from the project |
+| Ins / Del | add files in the file dialog (Space or Ins marks several) / remove a file from the project |
 | Enter, F4 | the file in the editor (F2 saves, F7 finds, Esc closes) |
 | Ctrl-Up / Ctrl-Down | move a file up / down |
 | Tab | next field |
