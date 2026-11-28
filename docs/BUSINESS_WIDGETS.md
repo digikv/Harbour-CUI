@@ -99,4 +99,3 @@ Fajl [src/HTWidget/HTPropertyGrid.prg](../src/HTWidget/HTPropertyGrid.prg). Dve 
 - [samples/business/business.prg](../samples/business/business.prg): `HTMainWindow` sa vertikalnim spliterom (stablo | desna strana), horizontalnim spliterom (tagovi, osobine, markdown), paleta na Ctrl+P.
 - Testovi u `test_widgets.prg`: stablo, spliter (2 i 3 panela), markdown, tagovi, paleta, property grid.
 - Gradnja: `hbmk2 hbtui.hbp`; `cd tests && hbmk2 test_widgets.prg hbmk.hbm && test_widgets`; `cd samples/business && hbmk2 business.prg hbmk.hbm`.
-- Hijerarhija i API u [CLAUDE.md](../CLAUDE.md); red u tabeli primera u [README.md](../README.md).
