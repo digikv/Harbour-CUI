@@ -49,6 +49,7 @@ RETURN { { "label",    "Label (HTLabel)",                 10, 1, "Label" }, ;
          { "list",     "List (HTListBox)",                20, 5, "List" }, ;
          { "searchbox", "Search box (HTSearchBox)",       30, 1, "Search" }, ;
          { "date",     "Date with a calendar (HTDatePicker)", 13, 1, "Date" }, ;
+         { "amount",   "Amount with a calculator (HTAmountEdit)", 16, 1, "Amount" }, ;
          { "memo",     "Text, several lines (HTTextEdit)", 30, 5, "Memo" }, ;
          { "spinner",  "Number with arrows (HTSpinner)",  20, 1, "Spinner" }, ;
          { "progress", "Progress bar (HTProgressBar)",    20, 1, "Progress" }, ;
@@ -92,6 +93,7 @@ STATIC FUNCTION cbf_Props( cType )
     CASE "progress" ; RETURN { "name", "value" }
     CASE "searchbox" ; RETURN { "name", "placeholder", "source", "details", "value" }
     CASE "date"     ; RETURN { "name", "lang", "placeholder", "value" }
+    CASE "amount"   ; RETURN { "name", "decimals", "min", "max", "value" }
     CASE "frame"    ; RETURN { "text" }
     ENDSWITCH
 
@@ -113,6 +115,7 @@ STATIC FUNCTION cbf_Events( cType )
     CASE "list"     ; RETURN { { "onchanged", "onChanged", "nIndex" } }
     CASE "spinner"  ; RETURN { { "onchanged", "onChanged", "nValue" } }
     CASE "date"     ; RETURN { { "onchanged", "onChanged", "dDate" } }
+    CASE "amount"   ; RETURN { { "onchanged", "onChanged", "nValue" } }
     CASE "searchbox" ; RETURN { { "onselected", "onSelected", "xItem, xValue" }, { "oncleared", "onCleared", "" }, ;
                                 { "onadd", "onAdd", "" } }
     ENDSWITCH
@@ -135,6 +138,7 @@ STATIC FUNCTION cbf_PropLabel( cProp )
     CASE "min"     ; RETURN "Minimum"
     CASE "max"     ; RETURN "Maximum"
     CASE "step"    ; RETURN "Step"
+    CASE "decimals" ; RETURN "Decimals"
     CASE "placeholder" ; RETURN "Placeholder"
     CASE "lang"    ; RETURN "Language"
     CASE "source"  ; RETURN "Items (expr)"
@@ -222,6 +226,7 @@ STATIC FUNCTION cbf_Control( cType, nX, nY, aForm )
     CASE "spinner"  ; h[ "text" ] := "" ; h[ "min" ] := "0" ; h[ "max" ] := "100" ; h[ "step" ] := "1" ; h[ "value" ] := "0" ; EXIT
     CASE "progress" ; h[ "value" ] := "0" ; EXIT
     CASE "date"     ; h[ "lang" ] := "" ; h[ "placeholder" ] := "" ; h[ "value" ] := "today" ; EXIT
+    CASE "amount"   ; h[ "decimals" ] := "2" ; h[ "min" ] := "" ; h[ "max" ] := "" ; h[ "value" ] := "0" ; EXIT
     CASE "searchbox" ; h[ "placeholder" ] := "Search ..." ; h[ "source" ] := "" ; h[ "details" ] := "" ; h[ "value" ] := "" ; EXIT
     CASE "frame"    ; h[ "text" ] := "Group" ; EXIT
     ENDSWITCH
@@ -252,12 +257,17 @@ STATIC FUNCTION cbf_Prefix( cType )
     CASE "list"
     CASE "spinner"
     CASE "searchbox"
+    CASE "amount"
     CASE "progress" ; RETURN "n"
     CASE "date"     ; RETURN "d"
     CASE "button"   ; RETURN "btn"
     ENDSWITCH
 
 RETURN "c"
+
+/* a number typed in a property, NIL when it is empty (no limit) */
+STATIC FUNCTION cbf_NumOrNil( c )
+RETURN IIF( Empty( AllTrim( hb_CStr( c ) ) ), NIL, cbf_Num( c ) )
 
 /*----------------------------------------------------------- the dialog itself */
 
@@ -332,6 +342,12 @@ STATIC FUNCTION cbf_Build( hForm, hCtl, hVar, aObj )
             EXIT
         CASE "separator"
             o := HTSeparator():new( dlg )
+            EXIT
+        CASE "amount"
+            o := HTAmountEdit():new( dlg )
+            o:setDecimals( cbf_Num( hb_HGetDef( h, "decimals", "2" ) ) )
+            o:setRange( cbf_NumOrNil( hb_HGetDef( h, "min", "" ) ), cbf_NumOrNil( hb_HGetDef( h, "max", "" ) ) )
+            o:setValue( cbf_Num( hb_HGetDef( h, "value", "0" ) ) )
             EXIT
         CASE "date"
             o := HTDatePicker():new( dlg )
@@ -540,6 +556,17 @@ STATIC FUNCTION cbf_Code( hForm, cFrom, cFunc )
         CASE "progress"
             c += "    " + cO + " := HTProgressBar():new( dlg )" + cEol
             c += "    " + cO + ":setValue( hb_HGetDef( hValues, " + x + ", " + hb_ntos( cbf_Num( h[ "value" ] ) ) + " ) )" + cEol
+            EXIT
+        CASE "amount"
+            c += "    " + cO + " := HTAmountEdit():new( dlg )" + cEol
+            IF cbf_Num( hb_HGetDef( h, "decimals", "2" ) ) != 2
+                c += "    " + cO + ":setDecimals( " + hb_ntos( cbf_Num( h[ "decimals" ] ) ) + " )" + cEol
+            ENDIF
+            IF cbf_NumOrNil( hb_HGetDef( h, "min", "" ) ) != NIL .OR. cbf_NumOrNil( hb_HGetDef( h, "max", "" ) ) != NIL
+                c += "    " + cO + ":setRange( " + hb_ValToExp( cbf_NumOrNil( h[ "min" ] ) ) + ", " + hb_ValToExp( cbf_NumOrNil( h[ "max" ] ) ) + " )" + cEol
+            ENDIF
+            c += "    " + cO + ":setValue( hb_HGetDef( hValues, " + x + ", " + hb_ntos( cbf_Num( hb_HGetDef( h, "value", "0" ) ) ) + " ) )" + cEol
+            AAdd( aRet, x + " => " + cO + ":value()" )
             EXIT
         CASE "date"
             c += "    " + cO + " := HTDatePicker():new( dlg )" + cEol
@@ -1525,6 +1552,8 @@ METHOD choices( cKey ) CLASS CBFormDlg
     ENDIF
     h := ::hForm[ "controls" ][ ::nSel ]
     DO CASE
+    CASE cKey == "decimals" .AND. h[ "type" ] == "amount"
+        RETURN { { "0  1.234", "0" }, { "1  1.234,5", "1" }, { "2  1.234,56", "2" }, { "3  1.234,567", "3" }, { "4  1.234,5678", "4" } }
     CASE cKey == "lang" .AND. h[ "type" ] == "date"
         a := { { "(the program's: ht_dateDefaultLang())", "" } }
         AEval( ht_dateLangs(), {| l | AAdd( a, { PadR( l, 8 ) + ht_dateLang( l )[ "months" ][ 1 ] + "  " + ht_dateLang( l )[ "format" ], l } ) } )
