@@ -123,6 +123,9 @@ HTContextMenu (right-click popup menu, inherits HTObject)
 or right button down on it, every `K_MOUSEMOVE` and the button up from its window
 (`HTWidget:FmouseGrab`, `forwardToGrab()`), in its own coordinates even outside it. Other children
 get clicks only; right-click otherwise goes to a context menu.
+A child inside containers (splitter panes, layout containers, a plain HTWidget as a panel) gets
+mouse coordinates relative to itself: `originOf( oChild )` sums the offsets of every container
+between it and the window (childAt() already recurses into containers).
 
 **Focus chain**: `HTWidget:FfocusWidget` tracks the focused child. Tab/Shift+Tab cycles via `focusNextChild()`/`focusPrevChild()`. Mouse click focuses via `childAt()` hit-testing. Focus policy: NONE/TAB/CLICK/STRONG.
 `show()` only queues paint/focus/show events (LOW priority): a top-level window opens — and
@@ -135,6 +138,10 @@ beneath); a `wSelect()` before `exec()` is overridden.
 **Widget lifecycle**: `widget:destroy()` recursively destroys children, closes windows, removes from parent's child list, clears focus references. `HTComboBox` overrides to close dropdown first.
 
 **Targeted repaint**: `parent:repaintChild(self)` repaints a single child without clearing the entire window. Used by all controls for state changes.
+`win:repaintChild( oNested )` and a container's `repaintChild()` both paint only that widget, through the
+viewport of every container between (`pushChildViewport()` + `ht_wFormatPop()`), not the whole container.
+Popups placed by window offset use `windowOffset()` (HTComboBox, HTSearchBox, HTDatePicker), so they open
+at the right place inside containers too.
 
 **Geometry**: `move()` and `resize()` take effect at once (they also queue the move/resize event), so a
 widget resized inside a running `HTDialog:exec()` paints with its new size. `HTDialog:move()` before
@@ -510,7 +517,10 @@ samples/          Demo applications (human-facing, require a display)
                   cbformdes.prg = dialog designer: .cuiform (JSON; positions numbers, the rest text),
                   canvas = the widgets of cbf_Build (as F5) painted in viewports under a dialog's chrome,
                   the selection recolored with hb_ClrArea (CBFormCanvas, mouse drag), palette on canvas row 0
-                  (click, then click on the dialog). Object inspector like HwGUI's designer: CBCombo of the
+                  (click, then click on the dialog). Canvas | inspector = the panes of an HTSplitter (focus
+                  policy NONE: the mouse drags the bar, the keys stay); the right pane CBSidePanel lays out its
+                  children in setGeometry() (cbf_SideLayout); its width kept in [VIEW] inspector=.
+                  Object inspector like HwGUI's designer: CBCombo of the
                   objects, CBTabBar Properties/Events, HTPropertyGrid (groups Position / the kind; propType():
                   numbers, text, CUSTOM for choices() and events -> onBrowse = beginProp(): choices() list
                   (cb_List, "other ..." cb_Input) / editEvent() = cbf_EditCode, HTCodeEdit + CEBuffer; it stores

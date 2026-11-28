@@ -263,7 +263,7 @@ RETURN
    in its own coordinates; the right button too. Other children get no moves. */
 STATIC PROCEDURE TestMouseGrab()
 
-    LOCAL win, oDraw, oPlain
+    LOCAL win, oDraw, oPlain, oBox
 
     win := HTWidget():new()
     win:resize( 40, 12 )
@@ -297,6 +297,20 @@ STATIC PROCEDURE TestMouseGrab()
     WinMouse( win, K_MOUSEMOVE, 3, 22 )
     WinMouse( win, K_LBUTTONUP, 3, 22 )
     Assert( "mouse grab: a plain child gets the click only", Len( oPlain:aLog ) == 1 .AND. oPlain:aLog[ 1 ][ 1 ] == K_LBUTTONDOWN )
+
+    /* a child inside a container (a splitter pane, a layout) gets its own coordinates */
+    win := HTWidget():new()
+    win:resize( 60, 20 )
+    oBox := TGrabChild():new( win )      /* a plain visible widget as the container */
+    oBox:setGeometry( 30, 4, 20, 10 )
+    oDraw := TGrabChild():new( oBox )
+    oDraw:setGeometry( 3, 2, 6, 3 )
+    oDraw:lWants := .T.
+    WinMouse( win, K_LBUTTONDOWN, 1 + 4 + 2 + 1, 30 + 3 + 2 )
+    WinMouse( win, K_MOUSEMOVE, 1 + 4 + 2 + 1, 30 + 3 + 4 )
+    WinMouse( win, K_LBUTTONUP, 1, 1 )
+    Assert( "mouse in a container: click in child coords", Len( oDraw:aLog ) >= 1 .AND. hb_ValToExp( oDraw:aLog[ 1 ] ) == hb_ValToExp( { K_LBUTTONDOWN, 1, 2 } ) )
+    Assert( "mouse in a container: grab in child coords", Len( oDraw:aLog ) >= 2 .AND. hb_ValToExp( oDraw:aLog[ 2 ] ) == hb_ValToExp( { K_MOUSEMOVE, 1, 4 } ) )
 
 RETURN
 

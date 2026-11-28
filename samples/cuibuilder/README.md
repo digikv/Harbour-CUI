@@ -284,7 +284,8 @@ made the way of the designer of HwGUI (Kresin):
 - **the dialog** drawn as it will look - its widgets are the ones F5 shows, painting themselves
   under the title bar of a dialog (shadow, buttons at the bottom) - the selected control in the
   color of a selection;
-- **the object inspector** on the right: the objects (the dialog and its controls) in a combo box,
+- **the object inspector** on the right (drag the bar between it and the dialog to make it wider or
+  narrower; the width is kept for the next time): the objects (the dialog and its controls) in a combo box,
   the tabs **Properties** / **Events** and a property grid (HTPropertyGrid) of their values,
   grouped (Position, then the kind of the control). Enter or typing edits a value in place, Enter
   saves it and the dialog is drawn again; a double click edits too. A property with only some values

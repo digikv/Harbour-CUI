@@ -164,7 +164,7 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTComboBox
             /* reselect parent window after painting dropdown */
             parent := ::parent()
             IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-                wSelect( parent:windowId, .F. )
+                wSelect( ht_cmbWindowId( self ), .F. )
                 parent:repaintChild( self )
             ENDIF
         ELSE
@@ -237,7 +237,7 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
 
     LOCAL nDropRows, nDropTop, nDropLeft, nDropBottom, nDropRight
     LOCAL parent
-    LOCAL nOldShadow
+    LOCAL nOldShadow, aOff
 
     IF Len( ::Fitems ) = 0 .OR. ::FdroppedDown
         RETURN
@@ -247,15 +247,20 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
 
     nDropRows := Min( Len( ::Fitems ), _CMB_DROP_MAXROWS )
 
-    /* dropdown appears below the combo box in absolute screen coordinates */
-    nDropTop    := wRow() + 1 + ::Fy
-    nDropLeft   := wCol() + ::Fx
+    /* dropdown appears below the combo box in absolute screen coordinates;
+       windowOffset() adds the containers it may sit in (splitter pane, layout) */
+    aOff := ::windowOffset()
+    IF aOff == NIL
+        aOff := { 1 + ::Fy, ::Fx }
+    ENDIF
+    nDropTop    := wRow() + aOff[ 1 ]
+    nDropLeft   := wCol() + aOff[ 2 ]
     nDropBottom := nDropTop + nDropRows - 1
     nDropRight  := nDropLeft + ::Fwidth - 1
 
     /* if not enough room below, open above */
     IF nDropBottom > MaxRow()
-        nDropTop    := wRow() + 1 + ::Fy - nDropRows
+        nDropTop    := wRow() + aOff[ 1 ] - nDropRows
         nDropBottom := nDropTop + nDropRows - 1
     ENDIF
 
@@ -279,7 +284,7 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
      * through the main window -> focused child (this combobox) */
     parent := ::parent()
     IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-        wSelect( parent:windowId, .F. )
+        wSelect( ht_cmbWindowId( self ), .F. )
         parent:repaintChild( self )
     ENDIF
 
@@ -300,7 +305,7 @@ METHOD PROCEDURE hidePopup() CLASS HTComboBox
     /* reselect parent window */
     parent := ::parent()
     IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-        wSelect( parent:windowId, .F. )
+        wSelect( ht_cmbWindowId( self ), .F. )
     ENDIF
 
 RETURN
@@ -469,3 +474,18 @@ METHOD FUNCTION typeSearch( cChar ) CLASS HTComboBox
     NEXT
 
 RETURN .T.
+
+/* the CT window the combo box is painted in: its parent's, or that of the window
+   above the containers it sits in (a splitter pane, a layout) */
+STATIC FUNCTION ht_cmbWindowId( oSelf )
+
+    LOCAL o := oSelf:parent()
+
+    DO WHILE o != NIL .AND. o:isDerivedFrom( "HTWidget" )
+        IF o:hasOwnWindow()
+            RETURN o:windowId
+        ENDIF
+        o := o:parent()
+    ENDDO
+
+RETURN NIL

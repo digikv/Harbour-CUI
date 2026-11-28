@@ -55,6 +55,19 @@ RETURN { { "label",    "Label (HTLabel)",                 10, 1, "Label" }, ;
          { "frame",    "Frame (HTFrame)",                 30, 6, "Frame" }, ;
          { "separator", "Line (HTSeparator)",             40, 1, "Line" } }
 
+/* the right side of the designer at width nW, height nH: the objects, the tabs, the
+   property grid and under it the keys (as many lines as fit) */
+STATIC PROCEDURE cbf_SideLayout( d, nW, nH )
+
+    LOCAL nPH := Max( 6, nH - 2 - Len( d:oInfo:aLines ) )
+
+    d:oObj:setGeometry( 0, 0, nW, 1 )
+    d:oTabs:setGeometry( 0, 1, nW, 1 )
+    d:oProps:setGeometry( 0, 2, nW, nPH )
+    d:oInfo:setGeometry( 0, 2 + nPH, nW, Max( 1, nH - 2 - nPH ) )
+
+RETURN
+
 /* the name of a kind on the palette ("GET", "Search" ...): a heading in the properties */
 STATIC FUNCTION cbf_TypeName( cType )
 
@@ -900,18 +913,25 @@ RETURN
 
 PROCEDURE cb_FormDesigner( cFile, hSet, bAdd )
 
-    LOCAL dlg := CBFormDlg():create( cFile, hSet, bAdd )
+    LOCAL dlg := CBFormDlg():create( cFile, hSet, bAdd ), c
 
     IF dlg:hForm != NIL
         dlg:exec()
+        /* the width of the inspector, as the splitter left it: [VIEW] inspector= */
+        c := hb_ntos( dlg:oSplit:sizes()[ 2 ] )
+        IF ! c == hb_HGetDef( hSet[ "view" ], "inspector", "" )
+            hSet[ "view" ][ "inspector" ] := c
+            cb_SettingsSave( hSet )
+        ENDIF
     ENDIF
 
 RETURN
 
 /* The designer: the canvas (the palette on the top, the dialog as it will look) and on the
    right an object inspector as in the designer of HwGUI (Kresin): the objects in a combo box,
-   the tabs Properties / Events, a browse of Name | Value edited in place - a list to choose
-   from where there are only some values, an editor for the code of an event. */
+   the tabs Properties / Events, a property grid of Name | Value edited in place - a list to
+   choose from where there are only some values, an editor for the code of an event. The two
+   sides are the panes of an HTSplitter: drag the bar between them. */
 CLASS CBFormDlg FROM HTDialog
 
     DATA cFile
@@ -931,6 +951,8 @@ CLASS CBFormDlg FROM HTDialog
     DATA nPropTab    INIT 0
     DATA oInfo
     DATA oStat
+    DATA oSplit                      /* HTSplitter: the canvas | the right side (oSide) */
+    DATA oSide
     DATA cStat       INIT " Ins Add  Enter Properties  Del Delete  F3 Dialog  F5 Try  F2 Save  F9 Generate code  Esc Close"
     DATA cPlace      INIT ""         /* a control picked on the palette, placed by a click */
     DATA hClip                       /* Ctrl-C */
@@ -975,7 +997,7 @@ ENDCLASS
 
 METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
 
-    LOCAL nW := ht_ScreenMaxCol() + 1, nH := ht_ScreenMaxRow() + 1, nInfo := 36, cErr := "", nPH, aHelp
+    LOCAL nW := ht_ScreenMaxCol() + 1, nH := ht_ScreenMaxRow() + 1, nInfo, cErr := "", aHelp
 
     ::super:new()
     ::cFile := cFile
@@ -995,9 +1017,16 @@ METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
     ::resize( nW, nH )
     ::move( 0, 0 )
     nW -= 2
-    ::oCanvas := CBFormCanvas():new( self )
+    /* the inspector: 36 columns, or as wide as it was left ([VIEW] inspector=) */
+    nInfo := Val( hb_HGetDef( hSet[ "view" ], "inspector", "36" ) )
+    nInfo := Max( 30, Min( IIF( nInfo > 0, nInfo, 36 ), nW - 40 ) )
+    ::oSplit := HTSplitter():new( HT_SPLIT_VERTICAL, self )
+    ::oSplit:setFocusPolicy( HT_FOCUS_NONE )      /* the mouse drags the bar; the keys stay */
+    ::oSplit:setGeometry( 0, 0, nW, nH - 3 )
+    ::oCanvas := CBFormCanvas():new()
     ::oCanvas:oDlg := self
-    ::oCanvas:setGeometry( 0, 0, nW - nInfo - 1, nH - 3 )
+    ::oSide := CBSidePanel():new()
+    ::oSide:show()
 
     aHelp := { "", ;
          " Ins, palette  add a control", ;
@@ -1014,26 +1043,27 @@ METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
          " Properties: Enter, typing edit;", ;
          "   double click; Left/Right: tab;", ;
          "   Esc / Tab: back to the dialog" }
-    nPH := Max( 6, nH - 3 - 2 - Len( aHelp ) )
 
-    /* on the right: the objects, the tabs, the browse, the keys */
-    ::oObj := CBCombo():new( self )
-    ::oObj:setGeometry( nW - nInfo, 0, nInfo, 1 )
+    /* on the right: the objects, the tabs, the property grid, the keys */
+    ::oObj := CBCombo():new( ::oSide )
     ::oObj:onChanged := {| n | ::selectObj( n - 1 ) }
-    ::oTabs := CBTabBar():new( self )
+    ::oTabs := CBTabBar():new( ::oSide )
     ::oTabs:oDlg := self
-    ::oTabs:setGeometry( nW - nInfo, 1, nInfo, 1 )
     /* typed values are edited in the grid; a list to choose from or the code of an event
        is a custom row: Enter / F4 / double click run beginProp() */
-    ::oProps := HTPropertyGrid():new( self )
-    ::oProps:setGeometry( nW - nInfo, 2, nInfo, nPH )
+    ::oProps := HTPropertyGrid():new( ::oSide )
     ::oProps:setNameWidth( 13 )
     ::oProps:onChanged := {| cKey, x | ::propChanged( cKey, x ) }
     ::oProps:onBrowse := {| cKey | ::beginProp( cKey ) }
-
-    ::oInfo := CBInfoPanel():new( self )
-    ::oInfo:setGeometry( nW - nInfo, 2 + nPH, nInfo, nH - 3 - 2 - nPH )
+    ::oInfo := CBInfoPanel():new( ::oSide )
     ::oInfo:aLines := aHelp
+    /* the side lays these out again whenever the bar moves */
+    ::oSide:bLayout := {| w, h | cbf_SideLayout( self, w, h ) }
+
+    ::oSplit:addWidget( ::oCanvas )
+    ::oSplit:addWidget( ::oSide )
+    ::oSplit:setMinimum( 30 )
+    ::oSplit:setSizes( { nW - nInfo - 1, nInfo } )
     ::oStat := HTLabel():new( ::cStat, self )
     ::oStat:setGeometry( 0, nH - 3, nW, 1 )
     ::setFocusChild( ::oCanvas )
@@ -1830,6 +1860,22 @@ METHOD PROCEDURE paintEvent( event ) CLASS CBInfoPanel
 RETURN
 
 /* the tabs over the browse: Properties | Events (a click switches) */
+/* a pane of the splitter that lays its children out when its size changes */
+CLASS CBSidePanel FROM HTWidget
+
+    DATA bLayout
+
+    METHOD setGeometry( nX, nY, nW, nH )
+
+ENDCLASS
+
+METHOD PROCEDURE setGeometry( nX, nY, nW, nH ) CLASS CBSidePanel
+    ::super:setGeometry( nX, nY, nW, nH )
+    IF HB_ISEVALITEM( ::bLayout )
+        Eval( ::bLayout, nW, nH )
+    ENDIF
+RETURN
+
 CLASS CBTabBar FROM HTWidget
     DATA oDlg
     METHOD new( parent )

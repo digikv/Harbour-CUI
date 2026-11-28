@@ -302,8 +302,8 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTTabWidget
                     ENDIF
                 ENDIF
                 /* translate event coordinates to child-relative before dispatch */
-                eventMouse:mouseRow := nContentRow - oHitChild:y
-                eventMouse:mouseCol := nContentCol - oHitChild:x
+                eventMouse:mouseRow := nContentRow - ::originOf( oHitChild )[ 1 ]
+                eventMouse:mouseCol := nContentCol - ::originOf( oHitChild )[ 2 ]
                 oHitChild:mouseEvent( eventMouse )
             ENDIF
 

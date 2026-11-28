@@ -44,11 +44,13 @@ PROTECTED:
     DATA FmouseGrab                    /* child that holds the mouse from a button down to its up */
 
     METHOD childAt( nRow, nCol )
+    METHOD originOf( oChild )
     METHOD displayLayout()
     METHOD focusableChildren()
     METHOD getClearA INLINE ::FclearA
     METHOD getClearB INLINE ::FclearB
     METHOD paintChild( child )
+    METHOD pushChildViewport( child )
     METHOD getColor
     METHOD getPos() INLINE HTPoint():new( ::x, ::y )
     METHOD getShadow INLINE ::Fshadow
@@ -399,6 +401,23 @@ METHOD FUNCTION childAt( nRow, nCol ) CLASS HTWidget
     NEXT
 
 RETURN NIL
+
+/** Where a descendant (childAt() goes into containers) starts in this widget's
+ * content: its own position plus that of every container between.
+ * @return { nRow, nCol }
+ */
+METHOD FUNCTION originOf( oChild ) CLASS HTWidget
+
+    LOCAL nRow := 0, nCol := 0
+    LOCAL o := oChild
+
+    DO WHILE o != NIL .AND. ! o == self .AND. o:isDerivedFrom( "HTWidget" )
+        nRow += o:y
+        nCol += o:x
+        o := o:parent()
+    ENDDO
+
+RETURN { nRow, nCol }
 
 /** Calculates layout positions and paints child widgets managed by the layout. */
 METHOD PROCEDURE displayLayout() CLASS HTWidget
@@ -905,8 +924,8 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTWidget
                 ENDIF
 
                 /* dispatch mouse event to child with translated coordinates */
-                eventMouse:mouseRow := nContentRow - oHitChild:y
-                eventMouse:mouseCol := nContentCol - oHitChild:x
+                eventMouse:mouseRow := nContentRow - ::originOf( oHitChild )[ 1 ]
+                eventMouse:mouseCol := nContentCol - ::originOf( oHitChild )[ 2 ]
                 oHitChild:mouseEvent( eventMouse )
                 IF oHitChild:mouseDragWanted()
                     ::FmouseGrab := oHitChild
@@ -972,8 +991,8 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTWidget
         IF nContentRow >= 0 .AND. nContentCol >= 0
             oHitChild := ::childAt( nContentRow, nContentCol )
             IF oHitChild != NIL
-                eventMouse:mouseRow := nContentRow - oHitChild:y
-                eventMouse:mouseCol := nContentCol - oHitChild:x
+                eventMouse:mouseRow := nContentRow - ::originOf( oHitChild )[ 1 ]
+                eventMouse:mouseCol := nContentCol - ::originOf( oHitChild )[ 2 ]
                 oHitChild:mouseEvent( eventMouse )
             ENDIF
         ENDIF
@@ -991,8 +1010,8 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTWidget
             oHitChild := ::childAt( nContentRow, nContentCol )
         ENDIF
         IF oHitChild != NIL
-            eventMouse:mouseRow := nContentRow - oHitChild:y
-            eventMouse:mouseCol := nContentCol - oHitChild:x
+            eventMouse:mouseRow := nContentRow - ::originOf( oHitChild )[ 1 ]
+            eventMouse:mouseCol := nContentCol - ::originOf( oHitChild )[ 2 ]
             oHitChild:mouseEvent( eventMouse )
         ELSEIF ::FfocusWidget != NIL
             ::FfocusWidget:mouseEvent( eventMouse )
@@ -1009,8 +1028,8 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTWidget
             oHitChild := ::childAt( nContentRow, nContentCol )
             IF oHitChild != NIL .AND. oHitChild:contextMenu == NIL .AND. oHitChild:mouseDragWanted()
                 /* a drawing widget uses the right button itself (e.g. erase) */
-                eventMouse:mouseRow := nContentRow - oHitChild:y
-                eventMouse:mouseCol := nContentCol - oHitChild:x
+                eventMouse:mouseRow := nContentRow - ::originOf( oHitChild )[ 1 ]
+                eventMouse:mouseCol := nContentCol - ::originOf( oHitChild )[ 2 ]
                 oHitChild:mouseEvent( eventMouse )
                 ::FmouseGrab := oHitChild
             ELSEIF oHitChild != NIL .AND. oHitChild:contextMenu != NIL
@@ -1033,8 +1052,9 @@ RETURN
  * coordinates - which may be outside it while the button is held. */
 METHOD PROCEDURE forwardToGrab( eventMouse ) CLASS HTWidget
 
-    eventMouse:mouseRow := eventMouse:mouseRow - 1 - ::FmouseGrab:y   /* content starts below the title */
-    eventMouse:mouseCol := eventMouse:mouseCol - ::FmouseGrab:x
+    /* content starts below the title; a child in a container: the containers' offsets too */
+    eventMouse:mouseRow := eventMouse:mouseRow - 1 - ::originOf( ::FmouseGrab )[ 1 ]
+    eventMouse:mouseCol := eventMouse:mouseCol - ::originOf( ::FmouseGrab )[ 2 ]
     ::FmouseGrab:mouseEvent( eventMouse )
 
 RETURN
@@ -1252,14 +1272,28 @@ RETURN
  */
 METHOD PROCEDURE paintChild( child ) CLASS HTWidget
 
+    IF ::pushChildViewport( child )
+        /* child sees (0,0) to (MaxRow(), MaxCol()) as its world */
+        child:paintEvent( HTPaintEvent():new() )
+        /* pop child viewport, restoring parent margins */
+        ht_wFormatPop()
+    ENDIF
+
+RETURN
+
+/** Pushes the viewport of a child (additive to the current margins).
+ * @return .F. when the child is hidden or has no room: nothing was pushed
+ */
+METHOD FUNCTION pushChildViewport( child ) CLASS HTWidget
+
     LOCAL nTopMargin, nLeftMargin, nBottomMargin, nRightMargin
 
     IF ! child:isVisible
-        RETURN
+        RETURN .F.
     ENDIF
 
     IF child:width <= 0 .OR. child:height <= 0
-        RETURN
+        RETURN .F.
     ENDIF
 
     /* ensure we are in the right CT window */
@@ -1293,19 +1327,13 @@ METHOD PROCEDURE paintChild( child ) CLASS HTWidget
 
     /* validate: margins must leave room for content */
     IF nTopMargin + nBottomMargin >= ::Fheight .OR. nLeftMargin + nRightMargin >= ::Fwidth
-        RETURN
+        RETURN .F.
     ENDIF
 
     /* push child viewport (additive, preserves parent margins on stack) */
     ht_wFormatPush( nTopMargin, nLeftMargin, nBottomMargin, nRightMargin )
 
-    /* child sees (0,0) to (MaxRow(), MaxCol()) as its world */
-    child:paintEvent( HTPaintEvent():new() )
-
-    /* pop child viewport, restoring parent margins */
-    ht_wFormatPop()
-
-RETURN
+RETURN .T.
 
 /** Repaints a single child without clearing the whole window.
  * Used for targeted repaints on focus change or state change.
@@ -1315,8 +1343,20 @@ METHOD PROCEDURE repaintChild( child ) CLASS HTWidget
 
     LOCAL nOldWin
     LOCAL aPaint
+    LOCAL aChain, o, i, nPushed, lOk
 
     IF ::FwindowId != NIL
+        /* a descendant inside containers (splitter panes, layouts): only it is
+           painted, through the viewport of every container between */
+        aChain := {}
+        o := child:parent()
+        DO WHILE o != NIL .AND. o:isDerivedFrom( "HTWidget" ) .AND. ! o == self
+            AAdd( aChain, o )
+            o := o:parent()
+        ENDDO
+        IF ! ( o != NIL .AND. o == self )
+            aChain := {}
+        ENDIF
         /* top-level window: select CT window, reset margins, paint child.
            Restore the previous selection afterwards — the selected window is
            the keyboard target, and repainting e.g. a status bar in another
@@ -1328,15 +1368,37 @@ METHOD PROCEDURE repaintChild( child ) CLASS HTWidget
         aPaint := ht_winPaintBegin( ::FwindowId )
         wSelect( ::FwindowId, .F. )
         wFormat()
-        ::paintChild( child )
+        nPushed := 0
+        lOk := .T.
+        FOR i := Len( aChain ) TO 1 STEP -1
+            IF ! IIF( i == Len( aChain ), self, aChain[ i + 1 ] ):pushChildViewport( aChain[ i ] )
+                lOk := .F.
+                EXIT
+            ENDIF
+            nPushed++
+        NEXT
+        IF lOk
+            IF Len( aChain ) == 0
+                ::paintChild( child )
+            ELSE
+                aChain[ 1 ]:paintChild( child )
+            ENDIF
+        ENDIF
+        FOR i := 1 TO nPushed
+            ht_wFormatPop()
+        NEXT
         ht_winPaintEnd( ::FwindowId, aPaint, .F. )
         DispEnd()
         wSelect( nOldWin, .F. )
     ELSE
-        /* container widget (no CT window): delegate to parent so the full
-           viewport chain is rebuilt (container → child positions are correct) */
-        IF ::parent() != NIL .AND. ::parent():isDerivedFrom( "HTWidget" )
-            ::parent():repaintChild( self )
+        /* container widget (no CT window): the window above it paints the
+           child through the whole viewport chain */
+        o := ::parent()
+        DO WHILE o != NIL .AND. o:isDerivedFrom( "HTWidget" ) .AND. o:FwindowId == NIL
+            o := o:parent()
+        ENDDO
+        IF o != NIL .AND. o:isDerivedFrom( "HTWidget" )
+            o:repaintChild( child )
         ENDIF
     ENDIF
 
