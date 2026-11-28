@@ -71,6 +71,13 @@ HTBase
                    ht_dateLang() tables - months, days from Monday, today, format, weekStart -
                    16 languages (ht_dateLangs()), ht_dateDefaultLang() for new pickers;
                    ht_dateText/ht_dateParse( c, cFormat ), ht_monthGrid( y, m, nWeekStart ))
+      HTAmountEdit (amount field: right aligned, thousands grouped while typing (ht_amountText,
+                   ht_amountParse, ht_amountSeparators( ".", "," )), decimals, setRange; the first
+                   digit replaces, "-" sign, Esc back; F4 / Alt-Down / "=" / double click = calculator
+                   under the field, "+ * /" open it with that operation; logic in handleKey())
+      HTCalculator (HTDialog: tape + display + key pad HTCalcPad; ht_calculator( nValue, nTop, nLeft,
+                   cOp ) -> result / NIL; Enter computes and takes, "=" only computes; arithmetic in
+                   HTCalcEngine:key( "0-9 , + - * / % = C < ~" ), testable headless)
       HTBrowse (TBrowse wrapper, inline editing), HTEditor (legacy, deprecated)
       HTTextEdit (modern multi-line editor, clipboard)
       HTGet (TGet-backed: full PICTURE, numeric/date/logical, undo, validation rejection)
@@ -443,6 +450,7 @@ samples/          Demo applications (human-facing, require a display)
   controls/       PushButton, CheckBox, RadioButton, Spinner, ComboBox, ListBox
   searchbox/      HTSearchBox: firms (Šifra, PIB) and accounts, Cyrillic names found in Latin
   datepicker/     HTDatePicker: sr (default), en-us, zh fields and calendars
+  amount/         HTAmountEdit: invoice fields with a total, the calculator (F4, =, + * /, F2)
   get/            HTGet demo (string, numeric, date PICTURE, validation)
   grid_layout/    HTGridLayout 2D form arrangement
   hbox_layout/    HTHBoxLayout horizontal button bar
@@ -574,7 +582,7 @@ tests/            Automated test suite (headless, -gtnul, exit code 0/1)
   test_theme      HTTheme singleton, all built-in themes and palettes, own themes (save/add/
                   replace/remove, built-ins protected), category names, invalid index fallback
   test_widgets    HTLabel, HTLineEdit, HTCheckBox, HTPushButton, HTListBox, HTSparkline, HTBarChart, HTPixelFont (.glyphs, TTF checksum, BDF),
-                  HTComboBox, HTSearchBox, HTDatePicker (languages), HTCheckList, HTSpinner, HTProgressBar, HTScrollBar,
+                  HTComboBox, HTSearchBox, HTDatePicker (languages), HTAmountEdit, HTCalcEngine, HTCheckList, HTSpinner, HTProgressBar, HTScrollBar,
                   HTTextEdit, HTContextMenu, HTMenu:items() (submenu order),
                   HTMenuBar hot keys / Alt / shortcuts / popup(), setTitleButtons,
                   HTTreeView, HTSplitter, HTMarkdownView, HTTagInput, HTCommandPalette, HTPropertyGrid,

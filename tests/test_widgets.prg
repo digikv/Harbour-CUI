@@ -47,6 +47,8 @@ PROCEDURE Main()
     TestBig5Screen()
     TestSearchBox()
     TestDatePicker()
+    TestAmountEdit()
+    TestCalcEngine()
     TestTreeView()
     TestSplitter()
     TestMarkdown()
@@ -991,6 +993,80 @@ RETURN
 /*----------------------------------------------------------------*/
 
 /* HTDatePicker: the serbian-date-picker of Digi knjigovodstvo */
+STATIC PROCEDURE TestAmountEdit()
+
+    LOCAL o := HTAmountEdit():new(), aChg := {}
+
+    o:advanceOnEnter := .F.
+    o:onChanged := {| n | AAdd( aChg, n ) }
+    Assert( "ht_amountText groups thousands", ht_amountText( 1234567.891, 2, ".", "," ) == "1.234.567,89" )
+    Assert( "ht_amountText negative / no decimals", ht_amountText( -1234, 0, ".", "," ) == "-1.234" )
+    Assert( "ht_amountParse", ht_amountParse( "1.234,50", ".", "," ) == 1234.5 )
+    Assert( "HTAmountEdit: starts at 0,00", o:text() == "0,00" )
+    SBType( o, "1234567" )
+    Assert( "HTAmountEdit: typing groups", o:text() == "1.234.567" )
+    SBType( o, ",5" )
+    Assert( "HTAmountEdit: comma starts the decimals", o:text() == "1.234.567,5" )
+    SBType( o, "99" )
+    Assert( "HTAmountEdit: at most the decimals", o:text() == "1.234.567,59" )
+    SBKey( o, K_ENTER )
+    Assert( "HTAmountEdit: Enter commits", o:value() == 1234567.59 .AND. ATail( aChg ) == 1234567.59 .AND. o:text() == "1.234.567,59" )
+    SBType( o, "5" )
+    Assert( "HTAmountEdit: a digit after commit replaces", o:text() == "5" )
+    SBKey( o, K_ESC )
+    Assert( "HTAmountEdit: Esc brings it back", o:text() == "1.234.567,59" .AND. o:value() == 1234567.59 )
+    SBType( o, "-" )
+    SBKey( o, K_ENTER )
+    Assert( "HTAmountEdit: - changes the sign", o:value() == -1234567.59 )
+    SBType( o, "12" )
+    SBKey( o, K_BS )
+    SBKey( o, K_ENTER )
+    Assert( "HTAmountEdit: Backspace", o:value() == 1 )
+    o:setRange( 0, 100 )
+    SBType( o, "500" )
+    SBKey( o, K_ENTER )
+    Assert( "HTAmountEdit: the range", o:value() == 100 )
+    o:setDecimals( 0 )
+    o:setValue( 42.6 )
+    Assert( "HTAmountEdit: setDecimals rounds", o:value() == 43 .AND. o:text() == "43" )
+
+RETURN
+
+STATIC PROCEDURE TestCalcEngine()
+
+    LOCAL e := HTCalcEngine():new( 100, ".", "," )
+
+    CalcKeys( e, "+50=" )
+    Assert( "HTCalcEngine: 100+50", e:value() == 150 .AND. e:display() == "150" )
+    CalcKeys( e, "*2-25=" )
+    Assert( "HTCalcEngine: chain left to right", e:value() == 275 )
+    CalcKeys( e, "C1234,5" )
+    Assert( "HTCalcEngine: typing shows as typed", e:display() == "1.234,5" )
+    CalcKeys( e, "/0=" )
+    Assert( "HTCalcEngine: /0 = Error", e:display() == "Error" )
+    CalcKeys( e, "C200+10%=" )
+    Assert( "HTCalcEngine: 200+10% = 220", e:value() == 220 )
+    CalcKeys( e, "C10/4=" )
+    Assert( "HTCalcEngine: decimals", e:value() == 2.5 .AND. e:display() == "2,5" )
+    CalcKeys( e, "~" )
+    Assert( "HTCalcEngine: sign", e:value() == -2.5 )
+    Assert( "HTCalcEngine: = without an operation takes it", e:key( "=" ) )
+    Assert( "HTCalcEngine: the tape", Len( e:tape() ) > 0 .AND. ATail( e:tape() ) == "= 2,5" )
+    CalcKeys( e, "C1/3=" )
+    Assert( "HTCalcEngine: ht_calcText 1/3", e:display() == "0,3333333333" )
+
+RETURN
+
+STATIC PROCEDURE CalcKeys( e, cKeys )
+
+    LOCAL c
+
+    FOR EACH c IN cKeys
+        e:key( c )
+    NEXT
+
+RETURN
+
 STATIC PROCEDURE TestDatePicker()
 
     LOCAL cOld := hb_cdpSelect( "UTF8EX" ), o, aChg := {}, aGrid
