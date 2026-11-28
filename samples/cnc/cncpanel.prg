@@ -991,7 +991,7 @@ METHOD PROCEDURE treeMouse( eventMouse ) CLASS CNCPanel
 RETURN
 
 /* "C:\work\src\" -> "C:\", "\\pc\share\a\" -> "\\pc\share\", "/home/x/" -> "/" */
-STATIC FUNCTION cnc_RootOf( cDir )
+FUNCTION cnc_RootOf( cDir )
 
     LOCAL a
 

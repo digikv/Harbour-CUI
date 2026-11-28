@@ -348,6 +348,7 @@ STATIC PROCEDURE cnc_BuildMenu()
             cnc_Item( oMenu, "Find file", "Ctrl-F7", K_CTRL_F7, {|| cnc_Find() } )
             cnc_Item( oMenu, "Directory history", "Alt-Down", NIL, {|| cnc_History() } )
             cnc_Item( oMenu, "Directory hotlist", "Ctrl-D", NIL, {|| cnc_Hotlist() } )
+            cnc_Item( oMenu, "Directory tree", "Alt-F10", K_ALT_F10, {|| cnc_DirTree() } )
             cnc_Item( oMenu, "Change directory", "cd ...", NIL, {|| cnc_ChDir( s_nAct ) } )
             oMenu:addSeparator()
             cnc_Item( oMenu, "Swap panels", "Ctrl-U", NIL, {|| cnc_Swap() } )
@@ -642,6 +643,74 @@ STATIC PROCEDURE cnc_ChDir( n )
         RETURN
     ENDIF
     cnc_GoDir( n, cnc_FullPath( cDir ) )
+
+RETURN
+
+/* Alt-F10: the folders of the drive in a tree (Norton Commander); the way to
+   the panel's folder is open, a folder is read when it is opened. Enter or a
+   double click takes the active panel there. */
+STATIC PROCEDURE cnc_DirTree()
+
+    LOCAL o := s_aPanel[ s_nAct ], lHidden := o:lHidden, cGo := ""
+    LOCAL cDir, cRoot, dlg, oTree, oNode, oKid, cPart, nW, nH
+
+    IF o:isNet()
+        HTToast():show( "No tree for an FTP panel", 1500, HT_CLR_TOAST_INFO )
+        RETURN
+    ENDIF
+    cDir := hb_DirSepAdd( hb_DirSepToOS( o:cDir ) )
+    cRoot := cnc_RootOf( cDir )
+
+    nW := Min( 64, ht_ScreenMaxCol() - 3 )
+    nH := ht_ScreenMaxRow() - 3
+    dlg := HTDialog():new()
+    dlg:setWindowTitle( "Directory tree" )
+    dlg:resize( nW, nH )
+    dlg:move( Int( ( ht_ScreenMaxCol() + 1 - nW ) / 2 ), Int( ( ht_ScreenMaxRow() + 1 - nH ) / 2 ) )
+    oTree := HTTreeView():new( dlg )
+    oTree:setGeometry( 1, 1, nW - 4, nH - 3 )
+    oTree:onLoad := {| e | cnc_DirTreeKids( oTree, e, lHidden ) }
+    oTree:onActivated := {| e | cGo := e:userData, dlg:accept() }
+
+    oNode := oTree:addNode( cRoot, NIL, cRoot, .T. )
+    FOR EACH cPart IN hb_ATokens( SubStr( cDir, Len( cRoot ) + 1 ), hb_ps() )
+        IF Empty( cPart )
+            LOOP
+        ENDIF
+        oTree:expand( oNode )
+#ifdef __PLATFORM__WINDOWS
+        oKid := oTree:findChild( oNode, cPart, .F. )
+#else
+        oKid := oTree:findChild( oNode, cPart )
+#endif
+        IF oKid == NIL                           /* hidden, no rights ... */
+            EXIT
+        ENDIF
+        oNode := oKid
+    NEXT
+    oTree:setCurrentNode( oNode )
+
+    dlg:exec()
+    IF ! Empty( cGo )
+        cnc_GoDir( s_nAct, cGo )
+    ENDIF
+
+RETURN
+
+/* the subfolders of a tree node, sorted by name; each may have its own */
+STATIC PROCEDURE cnc_DirTreeKids( oTree, oNode, lHidden )
+
+    LOCAL aKids := {}, a
+
+    FOR EACH a IN Directory( oNode:userData + hb_osFileMask(), IIF( lHidden, "DHS", "D" ) )
+        IF "D" $ a[ 5 ] .AND. !( a[ 1 ] == "." .OR. a[ 1 ] == ".." )
+            AAdd( aKids, a[ 1 ] )
+        ENDIF
+    NEXT
+    ASort( aKids,,, {| x, y | Lower( x ) < Lower( y ) } )
+    FOR EACH a IN aKids
+        oTree:addNode( a, oNode, oNode:userData + a + hb_ps(), .T. )
+    NEXT
 
 RETURN
 
@@ -2062,6 +2131,8 @@ RETURN ce_Join( { ;
     "  Alt-F1 / Alt-F2        drive of the left / right panel", ;
     "  Alt-Down     the folders visited", ;
     "  Ctrl-D       the directory hotlist: go, add this folder, remove", ;
+    "  Alt-F10      the directory tree: Right / Left open and close, a", ;
+    "               letter jumps, Enter goes to the folder", ;
     "  Commands - Compare directories: marks the files that differ", ;
     "", ;
     "COMMAND LINE", ;

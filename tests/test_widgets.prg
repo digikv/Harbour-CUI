@@ -1129,6 +1129,22 @@ STATIC PROCEDURE TestTreeView()
     o:removeNode( oChild )
     Assert( "HTTreeView: removing a branch moves to its parent", o:currentText() == "Class" .AND. o:count() == 2 )
 
+    /* lazy nodes: children are added when the node is opened */
+    o := HTTreeView():new()
+    nAct := 0
+    o:onLoad := {| e | nAct++, IIF( e:text == "C:", ( o:addNode( "work", e, NIL, .T. ), o:addNode( "tmp", e, NIL, .T. ) ), NIL ) }
+    oRoot := o:addNode( "C:", NIL, NIL, .T. )
+    Assert( "HTTreeView: lazy node shows [+]", "[+]" $ o:rowText( 1 ) .AND. o:rowCount() == 1 )
+    o:handleKey( K_RIGHT )
+    Assert( "HTTreeView: opening runs onLoad", nAct == 1 .AND. o:rowCount() == 3 .AND. "work" $ o:rowText( 2 ) )
+    o:handleKey( K_LEFT )
+    o:handleKey( K_RIGHT )
+    Assert( "HTTreeView: onLoad runs once", nAct == 1 .AND. o:rowCount() == 3 )
+    oChild := o:findChild( oRoot, "TMP", .F. )
+    o:setCurrentNode( oChild )
+    o:handleKey( K_RIGHT )
+    Assert( "HTTreeView: empty lazy node loses [+]", nAct == 2 .AND. ! ( "[+]" $ o:rowText( 3 ) ) .AND. o:currentText() == "tmp" )
+
 RETURN
 
 /*----------------------------------------------------------------*/

@@ -248,7 +248,11 @@ HTGet wraps Harbour's core `Get` class for full Clipper-compatible input editing
 
 - `HTTreeView`: `addNode( cText, oParent, xUser )`. Right / `+` expands, Left / `-` collapses,
   Space toggles, Enter toggles a branch and runs `onActivated`. Guides use `ht_glyph()`
-  (├── └── │, ASCII if the codepage lacks them). `rowText( n )` is what paint draws.
+  (├── └── │, ASCII if the codepage lacks them; a root has no branch). `rowText( n )` is what paint draws.
+  Lazy: `addNode( c, oParent, xUser, .T. )` shows [+] before its children are known; the first
+  expand runs `onLoad( oNode )` (adds them, one rebuild after it); none -> the [+] goes.
+  `findChild( oParent, cText, lCase )`, `setCurrentNode( o )` (opens the way). The row prefix is
+  built when rows are rebuilt: set lazy through addNode(), not setLazy() afterwards.
 - `HTSplitter`: `HT_SPLIT_VERTICAL` (│, panes left and right) or `HT_SPLIT_HORIZONTAL`
   (─, panes stacked). `addWidget()`, `setSizes()`, `moveHandle( n, nDelta )`. The bar is the
   gap between panes, so a click there hits the splitter; `mouseDragWanted()` is .T. while the
@@ -484,6 +488,7 @@ samples/          Demo applications (human-facing, require a display)
                   cncnet.prg = Net menu: CNCFtp (hbtip TIPClientFTP) behind CNCPanel:oNet, net use /
                   net view (Windows). cncwin.c CNC_RUNHIDDEN: commands with CREATE_NO_WINDOW (hb_processRun
                   opened a black console window). Test FTP: WSL python3-pyftpdlib on port 2121.
+                  Alt-F10 = cnc_DirTree(): HTTreeView of the drive's folders in a dialog (lazy onLoad).
   cuibuilder/     CuiBuilder: builds Harbour programs / libraries like HwBuilder (Kresin), written from scratch
                   (own cuibuilder.hbp + cuibc.hbp + build.bat/.sh; dual license like cbro). cbengine.prg = the
                   engine (no UI): cuibuild.ini (sections of hwbuild.ini; %APPDATA%\CuiBuilder or

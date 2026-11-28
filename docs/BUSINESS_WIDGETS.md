@@ -39,6 +39,8 @@ Fajl [src/HTWidget/HTTreeView.prg](../src/HTWidget/HTTreeView.prg). Čvor nije v
 
 - `addNode( cText, oParent, xUser )`, `expand()` / `collapse()` / `toggle()` / `expandAll()`, `currentNode()`, `findData( xUser )`.
 - `onChanged`, `onActivated`, `onExpanded`.
+- Čitanje kad se otvori: `addNode( c, oParent, xUser, .T. )` pravi "lazy" čvor koji pokazuje `[+]` pre nego što se zna da li ima decu; prvo otvaranje poziva `onLoad( oNode )`, koji dodaje decu sa `addNode( c, oNode )` (jedan rebuild posle njega). Bez dece `[+]` nestaje. `findChild( oParent, cText, lCase )`, `setCurrentNode( o )` (otvara put do njega). Primer: CNC Alt-F10 (stablo foldera).
+- Koren počinje na levoj ivici (bez grane).
 - Vidljivi redovi se sklapaju iz otvorenih čvorova (`rowText( n )`, `rowCount()`).
 - Tastatura: gore/dole, desno otvara ili ulazi, levo zatvara ili ide na roditelja, Space menja otvoreno, Enter aktivira, tipka skoči na prvo slovo.
 - Miš: klik na `[+]`/`[-]` menja čvor, klik na natpis bira, dupli klik aktivira.

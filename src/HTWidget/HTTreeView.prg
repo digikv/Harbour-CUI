@@ -4,12 +4,15 @@
  * A node with children shows [+] / [-]. Right or + expands, Left or - collapses,
  * Space / Enter / a click on the mark toggles, Enter also runs onActivated.
  * Type a letter to jump to the next visible node with that initial.
+ * A lazy node (addNode( ..., .T. )) shows [+] before its children are known:
+ * opening it runs onLoad( oNode ), which adds them with addNode( c, oNode ).
  * @extends HTWidget
  *
- *   addNode( cText, oParent, xUser ) -> HTTreeNode
+ *   addNode( cText, oParent, xUser, lLazy ) -> HTTreeNode
  *   expand( oNode )  collapse( oNode )  toggle( oNode )  expandAll()
- *   currentNode()  currentIndex()  rowText( n )  rowCount()  count()
- *   onChanged {|oNode|}  onActivated {|oNode|}  onExpanded {|oNode, lOpen|}
+ *   currentNode()  setCurrentNode( o )  currentIndex()  rowText( n )  rowCount()  count()
+ *   findChild( oParent, cText, lCase )
+ *   onChanged {|oNode|}  onActivated {|oNode|}  onExpanded {|oNode, lOpen|}  onLoad {|oNode|}
  */
 
 #include "hbtui.ch"
@@ -22,6 +25,7 @@ PROTECTED:
     DATA Fchildren   INIT {}
     DATA FparentNode INIT NIL
     DATA Fexpanded   INIT .F.
+    DATA Flazy       INIT .F.
 
 PUBLIC:
 
@@ -32,7 +36,9 @@ PUBLIC:
     METHOD setParentNode( o )      INLINE ::FparentNode := o
     METHOD isExpanded()            INLINE ::Fexpanded
     METHOD setExpanded( l )        INLINE ::Fexpanded := l
-    METHOD hasChildren()           INLINE Len( ::Fchildren ) > 0
+    METHOD hasChildren()           INLINE Len( ::Fchildren ) > 0 .OR. ::Flazy
+    METHOD isLazy()                INLINE ::Flazy
+    METHOD setLazy( l )            INLINE ::Flazy := l
     METHOD addChildNode( oChild )
     METHOD setText( c )            INLINE ::Ftext := c
 
@@ -68,6 +74,7 @@ PROTECTED:
     DATA Ftee      INIT "+"
     DATA Felbow    INIT "\"
     DATA Fdash     INIT "-"
+    DATA Fquiet    INIT .F.    /* onLoad is adding nodes: rebuild once after it */
 
     METHOD rebuild()
     METHOD walk( oNode )
@@ -92,7 +99,7 @@ PUBLIC:
     METHOD mouseEvent( eventMouse )
     METHOD handleKey( nKey )
 
-    METHOD addNode( cText, oParent, xUser )
+    METHOD addNode( cText, oParent, xUser, lLazy )
     METHOD removeNode( oNode )
     METHOD clear()
     METHOD expand( oNode )
@@ -104,6 +111,8 @@ PUBLIC:
     METHOD count()
     METHOD rowCount()        INLINE Len( ::Frows )
     METHOD currentNode()     INLINE ::Fcurrent
+    METHOD setCurrentNode( oNode )
+    METHOD findChild( oParent, cText, lCase )
     METHOD currentIndex()
     METHOD currentText()
     METHOD setCurrentIndex( n )
@@ -114,6 +123,7 @@ PUBLIC:
     PROPERTY onChanged READWRITE
     PROPERTY onActivated READWRITE
     PROPERTY onExpanded READWRITE
+    PROPERTY onLoad READWRITE
 
 ENDCLASS
 
@@ -150,11 +160,16 @@ METHOD PROCEDURE glyphs() CLASS HTTreeView
 RETURN
 
 /** Adds a node under oParent (NIL = root). xUser is kept on the node.
+ * lLazy .T.: its children come from onLoad when it is first opened.
  * @return HTTreeNode
  */
-METHOD FUNCTION addNode( cText, oParent, xUser ) CLASS HTTreeView
+METHOD FUNCTION addNode( cText, oParent, xUser, lLazy ) CLASS HTTreeView
 
     LOCAL oNode := HTTreeNode():new( cText )
+
+    IF HB_ISLOGICAL( lLazy ) .AND. lLazy
+        oNode:setLazy( .T. )
+    ENDIF
 
     IF xUser != NIL
         oNode:userData := xUser
@@ -169,7 +184,9 @@ METHOD FUNCTION addNode( cText, oParent, xUser ) CLASS HTTreeView
     IF ::Fcurrent == NIL
         ::Fcurrent := oNode
     ENDIF
-    ::rebuild()
+    IF ! ::Fquiet
+        ::rebuild()
+    ENDIF
 
 RETURN oNode
 
@@ -220,6 +237,20 @@ METHOD FUNCTION expand( oNode ) CLASS HTTreeView
         RETURN .F.
     ENDIF
 
+    IF oNode:isLazy()
+        oNode:setLazy( .F. )
+        IF ::FonLoad != NIL
+            ::Fquiet := .T.
+            Eval( ::FonLoad, oNode )
+            ::Fquiet := .F.
+        ENDIF
+        IF Len( oNode:children() ) == 0      /* nothing below it: the [+] goes */
+            ::rebuild()
+            ::repaintSelf()
+            RETURN .F.
+        ENDIF
+    ENDIF
+
     oNode:setExpanded( .T. )
     ::rebuild()
     IF ::FonExpanded != NIL
@@ -267,6 +298,40 @@ METHOD PROCEDURE expandAll() CLASS HTTreeView
     ::rebuild()
     ::repaintSelf()
 RETURN
+
+/** Makes oNode current, opening the nodes above it. Does not run onChanged. */
+METHOD PROCEDURE setCurrentNode( oNode ) CLASS HTTreeView
+
+    LOCAL o
+
+    IF ! hb_isObject( oNode )
+        RETURN
+    ENDIF
+    o := oNode:parentNode()
+    DO WHILE o != NIL
+        o:setExpanded( .T. )
+        o := o:parentNode()
+    ENDDO
+    ::Fcurrent := oNode
+    ::rebuild()
+
+RETURN
+
+/** Child of oParent (NIL = a root) with the text cText, or NIL.
+ * lCase .F. compares without case. */
+METHOD FUNCTION findChild( oParent, cText, lCase ) CLASS HTTreeView
+
+    LOCAL a := IIF( hb_isObject( oParent ), oParent:children(), ::Froots )
+    LOCAL o
+
+    lCase := hb_defaultValue( lCase, .T. )
+    FOR EACH o IN a
+        IF IIF( lCase, o:text == cText, Lower( o:text ) == Lower( cText ) )
+            RETURN o
+        ENDIF
+    NEXT
+
+RETURN NIL
 
 /** First node whose userData is xUser, or NIL. */
 METHOD FUNCTION findData( xUser ) CLASS HTTreeView
@@ -515,7 +580,8 @@ METHOD FUNCTION prefixOf( oNode ) CLASS HTTreeView
         o := o:parentNode()
     ENDDO
 
-    FOR i := Len( aLast ) TO 2 STEP -1
+    /* a root starts at the left edge: no branch, and no guide for its level */
+    FOR i := Len( aLast ) - 1 TO 2 STEP -1
         IF aLast[ i ]
             cGuide += "   "
         ELSE
@@ -523,7 +589,11 @@ METHOD FUNCTION prefixOf( oNode ) CLASS HTTreeView
         ENDIF
     NEXT
 
-    cBranch := IIF( aLast[ 1 ], ::Felbow, ::Ftee ) + ::Fdash + ::Fdash
+    IF Len( aLast ) == 1
+        cBranch := ""
+    ELSE
+        cBranch := IIF( aLast[ 1 ], ::Felbow, ::Ftee ) + ::Fdash + ::Fdash
+    ENDIF
     IF oNode:hasChildren()
         cMark := IIF( oNode:isExpanded(), "[-]", "[+]" )
     ELSE
@@ -667,7 +737,7 @@ STATIC PROCEDURE ht_treeExpandAll( aNodes )
     LOCAL o
 
     FOR EACH o IN aNodes
-        IF o:hasChildren()
+        IF Len( o:children() ) > 0          /* a lazy node stays closed */
             o:setExpanded( .T. )
             ht_treeExpandAll( o:children() )
         ENDIF

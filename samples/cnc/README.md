@@ -90,6 +90,7 @@ of every command. F1 shows all the keys.
 | Alt-F1 / Alt-F2 | drive of the left / right panel (Linux: /, home, /mnt, /media) |
 | Alt-Down | the folders visited |
 | Ctrl-D | the directory hotlist (as in Total Commander): go to a folder, add this one, remove one |
+| Alt-F10 | the directory tree (as in Norton Commander): the folders of the drive, the way to this one open; Right / Left open and close, a letter jumps, Enter goes there |
 | Ctrl-O | the command line takes all the keys (to edit a long command); Esc gives them back |
 | Ctrl-Enter | the current name to the command line |
 | Ctrl-W | the output of the last command |
