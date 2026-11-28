@@ -88,6 +88,11 @@ HTBase
       HTTagInput (chips, Enter/comma adds, Backspace/× removes, suggestions)
       HTCommandPalette (filter, addMenus(), exec() modal; the app binds Ctrl+P)
       HTPropertyGrid (text/number/logical/list/color/file, addGroup())
+      HTFileDialog (HTDialog: HT_FILE_OPEN / SAVE / FOLDER; HTTreeView of folders | HTFileList in an
+                    HTSplitter, recent-folder combo, Name, Type = filters; ht_getOpenFileName(s),
+                    ht_getSaveFileName, ht_getExistingDirectory; setDirBlock() = other file sources
+                    (LetoDB), paths via normalize/resolve/rootOf, prepare() builds without exec)
+      HTFileList (columns Name/Size/Date, sort, marks, type-to-find; onChanged/onActivated/onParent)
       HTTabWidget, HTToolBar
       HTTheme (singleton: named themes with palettes; Classic/Blue/Light/Dark/Amber from
                Digi knjigovodstvo, HighContrast, Mono; own themes)
@@ -455,6 +460,7 @@ samples/          Demo applications (human-facing, require a display)
   charts/         HTSparkline (live, 4 rows; 1 row in its own color) + HTBarChart, F1-F7 themes
   business/       HTTreeView, HTSplitter, HTTagInput, HTMarkdownView, HTCommandPalette (Ctrl+P),
                   HTPropertyGrid — six widgets for business screens
+  filedialog/     HTFileDialog: ht_getOpenFileName(s), ht_getSaveFileName, ht_getExistingDirectory
   docs/BUSINESS_WIDGETS.md  API notes for those six widgets
   theme/          Theme switching demo (7 built-in themes, F1-F7, theme list + buttons)
   theme_editor/   Theme editor: change category colors (Text/Back spinners or a color string) and
@@ -567,6 +573,7 @@ tests/            Automated test suite (headless, -gtnul, exit code 0/1)
                   HTTextEdit, HTContextMenu, HTMenu:items() (submenu order),
                   HTMenuBar hot keys / Alt / shortcuts / popup(), setTitleButtons,
                   HTTreeView, HTSplitter, HTMarkdownView, HTTagInput, HTCommandPalette, HTPropertyGrid,
+                  HTFileDialog (filters, folders, masks, save suffix, marks, folder mode, dir block),
                   Unicode: UTF8EX default, CJK typing (ht_keyText, editors, HTGet),
                   wide-cell helpers, SaveScreen keeping Unicode, ht_glyph
   test_browse     HTBrowse column management, navigation blocks, callbacks,

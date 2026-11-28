@@ -38,6 +38,7 @@ PUBLIC:
     METHOD mouseEvent( eventMouse )
 
     METHOD addItem( cText, xData )
+    METHOD clear()
     METHOD count()          INLINE Len( ::Fitems )
     METHOD currentIndex()   INLINE ::FcurrentIndex
     METHOD currentText()    INLINE IIF( ::FcurrentIndex > 0 .AND. ::FcurrentIndex <= Len( ::Fitems ), ::Fitems[ ::FcurrentIndex ], "" )
@@ -431,6 +432,14 @@ METHOD PROCEDURE addItem( cText, xData ) CLASS HTComboBox
     IF ::FcurrentIndex = 0
         ::FcurrentIndex := 1
     ENDIF
+RETURN
+
+/** Removes every item. */
+METHOD PROCEDURE clear() CLASS HTComboBox
+    ::Fitems := {}
+    ::FitemData := {}
+    ::FcurrentIndex := 0
+    ::FdropTopIndex := 1
 RETURN
 
 /** Sets the current selection index.

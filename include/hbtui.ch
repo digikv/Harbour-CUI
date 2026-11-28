@@ -167,6 +167,15 @@
 #define HT_PROP_CUSTOM          "custom"   /* Enter / F4 / double click: onBrowse */
 #define HT_PROP_GROUP           "group"
 
+/* HTFileDialog modes, HTFileList sort orders */
+#define HT_FILE_OPEN            1
+#define HT_FILE_SAVE            2
+#define HT_FILE_FOLDER          3
+#define HT_FSORT_NAME           1
+#define HT_FSORT_EXT            2
+#define HT_FSORT_DATE           3
+#define HT_FSORT_SIZE           4
+
 /* Viewport-aware GT wrappers (replace CT wFormat remapping) */
 #xtranslate DispOutAt( => ht_DispOutAt(
 #xtranslate MaxRow( => ht_MaxRow(

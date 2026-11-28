@@ -53,6 +53,7 @@ PROCEDURE Main()
     TestTagInput()
     TestCommandPalette()
     TestPropertyGrid()
+    TestFileDialog()
     TestUnicodeInput()   /* last: HTApplication():new() switches the codepage */
 
     nTotal := nPass + nFail
@@ -1401,6 +1402,128 @@ STATIC PROCEDURE TestCommandPalette()
 RETURN
 
 /*----------------------------------------------------------------*/
+
+STATIC PROCEDURE TestFileDialog()
+
+    LOCAL cSep := hb_ps(), cDir := hb_DirBase() + "fdtest" + hb_ps(), dlg, oL, a, c, d
+
+    hb_DirCreate( cDir )
+    hb_DirCreate( cDir + "sub" )
+    AEval( { "a.prg", "b.prg", "c.txt", "sub" + cSep + "x.prg" }, {| f | hb_MemoWrit( cDir + f, "x" ) } )
+
+    a := ht_fdFilters( "*.prg;*.ch" )
+    Assert( "HTFileDialog: a mask string + All files", Len( a ) == 2 .AND. a[ 1 ][ 2 ] == "*.prg;*.ch" .AND. a[ 2 ][ 2 ] == "*" )
+    a := ht_fdFilters( { { "Harbour", "*.prg" }, "Tables (*.dbf)", "*" } )
+    Assert( "HTFileDialog: filters with labels, no second All", Len( a ) == 3 .AND. a[ 2 ][ 1 ] == "Tables" .AND. a[ 2 ][ 2 ] == "*.dbf" )
+
+    dlg := HTFileDialog():new( "t", HT_FILE_OPEN )
+    dlg:setFilters( "*.prg" )
+    dlg:setDirectory( cDir )
+    oL := dlg:fileList()
+    a := {}
+    AEval( oL:entries(), {| e | AAdd( a, e[ 1 ] ) } )
+    Assert( "HTFileDialog: .., folders, then the files of the filter", ;
+            Len( a ) == 4 .AND. a[ 1 ] == ".." .AND. a[ 2 ] == "sub" .AND. a[ 3 ] == "a.prg" .AND. a[ 4 ] == "b.prg" )
+    Assert( "HTFileDialog: the folder", dlg:directory() == cDir )
+    Assert( "HTFileDialog: matches", dlg:matches( "q.prg" ) .AND. ! dlg:matches( "q.txt" ) )
+    dlg:setFilter( 2 )
+    Assert( "HTFileDialog: All files shows c.txt", oL:indexOf( "c.txt" ) > 0 )
+    dlg:setFilter( 1 )
+
+    oL:handleKey( K_DOWN )
+    oL:handleKey( K_ENTER )
+    Assert( "HTFileDialog: Enter opens a folder", dlg:directory() == cDir + "sub" + cSep .AND. oL:indexOf( "x.prg" ) > 0 )
+    oL:handleKey( K_BS )
+    Assert( "HTFileDialog: Backspace goes up, on the folder left", dlg:directory() == cDir .AND. oL:current()[ 1 ] == "sub" )
+
+    oL:handleKey( Asc( "b" ) )
+    Assert( "HTFileDialog: typing finds a name, it goes to Name", oL:current()[ 1 ] == "b.prg" .AND. dlg:fileName() == "b.prg" )
+    Assert( "HTFileDialog: the row text", "b.prg" $ oL:rowText( oL:currentIndex() ) )
+    Assert( "HTFileDialog: Open takes an existing file", dlg:tryAccept() .AND. dlg:selectedFile() == cDir + "b.prg" )
+
+    dlg := HTFileDialog():new( "t", HT_FILE_OPEN )
+    dlg:setFilters( "*.prg" )
+    dlg:setFileName( cDir + "nope.prg" )
+    dlg:prepare()
+    Assert( "HTFileDialog: setFileName with a path", dlg:directory() == cDir .AND. dlg:fileName() == "nope.prg" )
+    Assert( "HTFileDialog: Open refuses a missing file", ! dlg:tryAccept() .AND. ! Empty( dlg:lastError() ) )
+    dlg:setFileName( "sub" )
+    Assert( "HTFileDialog: a folder name goes there", ! dlg:tryAccept() .AND. dlg:directory() == cDir + "sub" + cSep )
+    dlg:setFileName( ".." + cSep + "*.txt" )
+    dlg:tryAccept()
+    dlg:setDirectory( cDir )
+    oL := dlg:fileList()
+    Assert( "HTFileDialog: a mask filters the list", oL:indexOf( "c.txt" ) > 0 .AND. oL:indexOf( "a.prg" ) == 0 )
+
+    dlg := HTFileDialog():new( "t", HT_FILE_SAVE )
+    dlg:setFilters( { { "Harbour", "*.prg;*.ch" } } )
+    dlg:setDirectory( cDir )
+    dlg:setFileName( "new" )
+    Assert( "HTFileDialog: Save adds the extension of the filter", dlg:tryAccept() .AND. dlg:selectedFile() == cDir + "new.prg" )
+    dlg:setFileName( "nofolder" + cSep + "x.prg" )
+    Assert( "HTFileDialog: a path to a missing folder keeps the folder", dlg:directory() == cDir .AND. dlg:fileName() == "x.prg" )
+
+    dlg := HTFileDialog():new( "t", HT_FILE_OPEN )
+    dlg:setMultiSelect( .T. )
+    dlg:setFilters( "*.prg" )
+    dlg:setDirectory( cDir )
+    oL := dlg:fileList()
+    oL:setCurrentName( "a.prg" )
+    oL:handleKey( K_SPACE )
+    oL:handleKey( K_SPACE )
+    Assert( "HTFileDialog: Space marks files", Len( oL:markedNames() ) == 2 .AND. oL:markedNames()[ 1 ] == "a.prg" )
+    Assert( "HTFileDialog: the marked files", dlg:tryAccept() .AND. Len( dlg:selectedFiles() ) == 2 .AND. dlg:selectedFiles()[ 2 ] == cDir + "b.prg" )
+    oL:sortBy( HT_FSORT_NAME, .T. )
+    Assert( "HTFileDialog: reversed, folders still first", oL:entries()[ 1 ][ 1 ] == ".." .AND. oL:entries()[ 2 ][ 1 ] == "sub" .AND. oL:entries()[ 3 ][ 1 ] == "b.prg" )
+    oL:invertMarks()
+    Assert( "HTFileDialog: * inverts the marks", Len( oL:markedNames() ) == 0 )
+
+    Assert( "HTFileDialog: normalize", dlg:normalize( cDir + "sub" + cSep + ".." + cSep + "a.prg" ) == cDir + "a.prg" )
+    Assert( "HTFileDialog: parentOf", dlg:parentOf( cDir + "sub" + cSep ) == cDir )
+    Assert( "HTFileDialog: resolve a relative name", dlg:resolve( "sub" + cSep + "x.prg" ) == cDir + "sub" + cSep + "x.prg" )
+#ifdef __PLATFORM__WINDOWS
+    Assert( "HTFileDialog: a drive is a root", dlg:isRoot( Left( cDir, 3 ) ) .AND. ! dlg:isRoot( cDir ) )
+#else
+    Assert( "HTFileDialog: / is a root", dlg:isRoot( "/" ) .AND. ! dlg:isRoot( cDir ) )
+#endif
+
+    dlg := HTFileDialog():new( "t", HT_FILE_FOLDER )
+    dlg:setDirectory( cDir )
+    oL := dlg:fileList()
+    Assert( "HTFileDialog: a folder dialog lists folders only", oL:count() == 2 .AND. oL:indexOf( "sub" ) > 0 )
+    Assert( "HTFileDialog: Choose takes the current folder", dlg:tryAccept() .AND. dlg:selectedFile() == cDir )
+
+    /* another source of files (as a LetoDB server) */
+    d := Date()
+    dlg := HTFileDialog():new( "t", HT_FILE_OPEN )
+    dlg:setFilters( "*.dbf" )
+    dlg:setDirBlock( {| cD, cM | HB_SYMBOL_UNUSED( cM ), ;
+        IIF( cD == "//srv/", { { "data", 0, d, "", "D" } }, ;
+        IIF( cD == "//srv/data/", { { "t1.dbf", 10, d, "12:00:00", "A" }, { "t2.ntx", 5, d, "12:00:00", "A" }, ;
+                                    { "arh", 0, d, "", "D" } }, {} ) ) }, "/", { "//srv/" } )
+    dlg:setDirectory( "//srv/data/" )
+    oL := dlg:fileList()
+    Assert( "HTFileDialog: dir block entries", oL:count() == 3 .AND. oL:indexOf( "t1.dbf" ) > 0 .AND. oL:indexOf( "t2.ntx" ) == 0 )
+    dlg:setFileName( "zz.dbf" )
+    Assert( "HTFileDialog: dir block, a missing file", ! dlg:tryAccept() )
+    dlg:setFileName( "t1.dbf" )
+    Assert( "HTFileDialog: dir block, a file", dlg:tryAccept() .AND. dlg:selectedFile() == "//srv/data/t1.dbf" )
+    dlg:goUp()
+    Assert( "HTFileDialog: dir block, up to the root", dlg:directory() == "//srv/" .AND. dlg:isRoot( "//srv/" ) .AND. oL:entries()[ 1 ][ 1 ] == "data" )
+    dlg:setFileName( "data/arh" )
+    dlg:tryAccept()
+    Assert( "HTFileDialog: dir block, a typed folder path", dlg:directory() == "//srv/data/arh/" )
+
+    Assert( "HTFileDialog: size text", ht_fileSizeText( 1500 ) == "1500" .AND. ht_fileSizeText( 5 * 1024 * 1024 * 1024 ) == "5.0G" )
+    c := "recent" + cSep
+    ht_fileDialogAddRecent( c )
+    Assert( "HTFileDialog: recent folders", ht_fileDialogRecent()[ 1 ] == c )
+
+    AEval( { "a.prg", "b.prg", "c.txt", "sub" + cSep + "x.prg" }, {| f | FErase( cDir + f ) } )
+    hb_DirDelete( cDir + "sub" )
+    hb_DirDelete( cDir )
+
+RETURN
 
 STATIC PROCEDURE TestPropertyGrid()
 

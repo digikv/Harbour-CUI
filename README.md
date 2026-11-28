@@ -19,11 +19,11 @@ Older standalone CUI helpers (`win.prg`, `cui.ch`) are kept under [`legacy/`](le
 
 ## Features
 
-**36 widgets** covering forms, data display, navigation, charts and feedback:
+**38 widgets** covering forms, data display, navigation, charts and feedback:
 
 | Category | Widgets |
 |----------|---------|
-| Windows | HTMainWindow, HTDesktop, HTDialog (modal + button bar + draggable), HTMessageBox |
+| Windows | HTMainWindow, HTDesktop, HTDialog (modal + button bar + draggable), HTMessageBox, HTFileDialog (open / save / choose a folder: folder tree + file list with columns, filters, several files, recent folders) |
 | Input | HTLineEdit (selection + clipboard), HTGet (full PICTURE/VALID/WHEN, Shift+arrow selection), HTTextEdit (multi-line, selection + clipboard), HTSpinner, HTCheckList |
 | Buttons | HTPushButton, HTCheckBox, HTRadioButton |
 | Lists | HTListBox, HTComboBox (type-to-filter), HTSearchBox (search as you type: the matches in a list under the field with their details, arrows / Enter / Esc, x clears, + adds; Serbian Latin finds Cyrillic - after the searchbox of Digi knjigovodstvo), HTDatePicker (a date field that puts the separators in as you type, with a calendar: the week from Monday or Sunday, today, the keys or the mouse; 16 languages built in - names, format, first day - `setLang()` / `ht_dateDefaultLang()`), HTBrowse (TBrowse wrapper, inline cell editing: F2 / typing / double-click, typed values via the column PICTURE), HTTreeView (hierarchy with expand/collapse), HTTagInput (removable filter tags) |
@@ -130,6 +130,27 @@ oWin:onKey( K_CTRL_P, {|| oPal:exec() } )
 
 `samples/business` puts all six on one screen; the API is in [docs/BUSINESS_WIDGETS.md](docs/BUSINESS_WIDGETS.md).
 
+**File dialog** — `HTFileDialog` opens and saves files and chooses folders. On the left a tree of the
+folders (drives on Windows, `/` and the home folder on Linux), on the right the files of the folder in
+columns (Name, Size, Date: click a title or Ctrl-F3..F6 to sort), the two as the panes of a splitter;
+on the top the recent folders, below the name and the type (the filters).
+
+- Enter opens a folder or takes a file, Backspace goes up, typing finds a name, Space / Ins mark several
+  files, `*` inverts, Alt-H shows the hidden files.
+- The name may be a file, a folder or a path (goes there) or a mask: `*.txt` filters the list.
+- Save adds the extension of the type (`new` → `new.prg`) and asks before replacing a file.
+- `setDirBlock( {| cDir, cMask | aDirectory }, "/", { "//server:2812/" } )` lists files from
+  elsewhere — CBro shows the files of a LetoDB server through it.
+
+```harbour
+cFile  := ht_getOpenFileName( "Open", hb_cwd(), { { "Harbour", "*.prg;*.ch" }, "Tables (*.dbf)" } )
+aFiles := ht_getOpenFileNames( "Add files", cDir, "*.prg;*.c" )
+cFile  := ht_getSaveFileName( "Save as", cDir + "report.xlsx", "*.xlsx" )
+cDir   := ht_getExistingDirectory( "Choose a folder", hb_cwd() )
+```
+
+`samples/filedialog` tries all four; CEdit, CNC, CuiBuilder and CBro choose their files with it.
+
 ## Quick Start
 
 ```bash
@@ -158,6 +179,7 @@ cd samples/hello && hbmk2 hello.prg hbmk.hbm && ./hello
 | `progress` | Animated HTProgressBar |
 | `charts` | HTSparkline (live, 4 rows) and HTBarChart, following the themes (F1–F7) |
 | `business` | HTTreeView, HTSplitter, HTTagInput, HTMarkdownView, HTCommandPalette (Ctrl+P), HTPropertyGrid |
+| `filedialog` | HTFileDialog: open one or several files, save as, choose a folder |
 | `theme` | Switching among the seven built-in themes (F1–F7) |
 | `theme_editor` | Change theme colors and the palette, add own themes, save them to `themes.json` |
 | `unicode` | Chinese, Japanese, Korean, Gujarati, Hindi, Cyrillic and Greek text: IME input, two-cell characters, Indic syllables |
