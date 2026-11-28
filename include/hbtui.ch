@@ -164,6 +164,7 @@
 #define HT_PROP_LIST            "list"
 #define HT_PROP_COLOR           "color"
 #define HT_PROP_FILE            "file"
+#define HT_PROP_CUSTOM          "custom"   /* Enter / F4 / double click: onBrowse */
 #define HT_PROP_GROUP           "group"
 
 /* Viewport-aware GT wrappers (replace CT wFormat remapping) */

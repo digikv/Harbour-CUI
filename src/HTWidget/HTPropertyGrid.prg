@@ -1,10 +1,13 @@
 /** @class HTPropertyGrid
  * Two columns, name and value. The value editor follows the type:
- *   text, number, logical, list, color, file  (HT_PROP_*).
+ *   text, number, logical, list, color, file, custom  (HT_PROP_*).
  * Space toggles a logical value and cycles a list. Left / Right cycle a
  * list or a color. Enter or a typed character edits text, number, color and
  * file; Enter commits, Esc cancels. F4 on a file runs onBrowse and stores
- * the path it returns. A group row (addGroup) is a heading the cursor skips.
+ * the path it returns. A custom row is not typed into: Enter, F4 or a double
+ * click run onBrowse (a list to choose from, a code editor ...), which returns
+ * the new value or NIL. A double click on another row is Enter.
+ * A group row (addGroup) is a heading the cursor skips.
  * @extends HTWidget
  *
  *   addProperty( cName, cLabel, cType, xValue, aChoices )
@@ -377,7 +380,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTPropertyGrid
     CASE ( nKey == K_LEFT .OR. nKey == K_RIGHT ) .AND. cType == HT_PROP_COLOR
         ::cycle( IIF( nKey == K_LEFT, -1, 1 ) )
     CASE nKey == K_F4 .OR. nKey == K_ALT_DOWN
-        IF cType == HT_PROP_FILE
+        IF cType == HT_PROP_FILE .OR. cType == HT_PROP_CUSTOM
             ::browseFile()
         ELSEIF ::editable( ::Fcurrent )
             ::startEdit( NIL )
@@ -389,6 +392,8 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTPropertyGrid
             ::toggleLogical()
         ELSEIF cType == HT_PROP_LIST
             ::cycle( 1 )
+        ELSEIF cType == HT_PROP_CUSTOM
+            ::browseFile()
         ELSEIF ::editable( ::Fcurrent )
             ::startEdit( NIL )
         ELSE
@@ -412,10 +417,13 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTPropertyGrid
 
     LOCAL nIdx
 
-    IF eventMouse:nKey == K_LBUTTONDOWN .AND. eventMouse:mouseRow >= 0
+    IF ( eventMouse:nKey == K_LBUTTONDOWN .OR. eventMouse:nKey == K_LDBLCLK ) .AND. eventMouse:mouseRow >= 0
         nIdx := ::Ftop + eventMouse:mouseRow
         IF nIdx >= 1 .AND. nIdx <= Len( ::Frows ) .AND. ! ::isGroup( nIdx )
             ::setCurrentIndex( nIdx )
+            IF eventMouse:nKey == K_LDBLCLK
+                ::handleKey( K_ENTER )
+            ENDIF
             ::repaintSelf()
         ENDIF
     ELSEIF eventMouse:nKey == K_MWFORWARD
@@ -661,7 +669,8 @@ METHOD PROCEDURE browseFile() CLASS HTPropertyGrid
 
     LOCAL xNew
 
-    IF ::FonBrowse == NIL .OR. ::rowType( ::Fcurrent ) != HT_PROP_FILE .OR. ::Frows[ ::Fcurrent ][ 6 ]
+    IF ::FonBrowse == NIL .OR. ::Frows[ ::Fcurrent ][ 6 ] .OR. ;
+       !( ::rowType( ::Fcurrent ) == HT_PROP_FILE .OR. ::rowType( ::Fcurrent ) == HT_PROP_CUSTOM )
         RETURN
     ENDIF
     xNew := Eval( ::FonBrowse, ::currentName(), ::valueText( ::Fcurrent ) )
@@ -716,7 +725,8 @@ STATIC FUNCTION ht_propType( cType )
     ENDIF
     cType := Lower( AllTrim( cType ) )
     IF cType == HT_PROP_NUMBER .OR. cType == HT_PROP_LOGICAL .OR. cType == HT_PROP_LIST .OR. ;
-       cType == HT_PROP_COLOR .OR. cType == HT_PROP_FILE .OR. cType == HT_PROP_GROUP
+       cType == HT_PROP_COLOR .OR. cType == HT_PROP_FILE .OR. cType == HT_PROP_GROUP .OR. ;
+       cType == HT_PROP_CUSTOM
         RETURN cType
     ENDIF
 

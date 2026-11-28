@@ -268,8 +268,10 @@ HTGet wraps Harbour's core `Get` class for full Clipper-compatible input editing
   `exec()` is a modal dialog; Enter runs the command after the dialog closes. Bind the key
   in the window (`K_CTRL_P` is 16, not an alias of an arrow).
 - `HTPropertyGrid`: `addProperty( cName, cLabel, cType, xValue, aChoices )` with
-  `HT_PROP_TEXT / NUMBER / LOGICAL / LIST / COLOR / FILE`. `addGroup()` is a heading.
-  F4 or `onBrowse` replaces a file path. `onChanged( cName, xValue )`.
+  `HT_PROP_TEXT / NUMBER / LOGICAL / LIST / COLOR / FILE / CUSTOM`. `addGroup()` is a heading.
+  F4 or `onBrowse` replaces a file path. A CUSTOM row is not typed into: Enter / F4 / double
+  click run `onBrowse( cName, cValue )` (a list, a code editor), its non-NIL result is stored.
+  A double click on another row = Enter. `onChanged( cName, xValue )` also fires on setValue().
 
 ### Layout System
 
@@ -509,8 +511,12 @@ samples/          Demo applications (human-facing, require a display)
                   canvas = the widgets of cbf_Build (as F5) painted in viewports under a dialog's chrome,
                   the selection recolored with hb_ClrArea (CBFormCanvas, mouse drag), palette on canvas row 0
                   (click, then click on the dialog). Object inspector like HwGUI's designer: CBCombo of the
-                  objects, CBTabBar Properties/Events, HTBrowse Name | Value (onBeginEdit -> beginProp():
-                  choices() list / editEvent() = cbf_EditCode, HTCodeEdit + CEBuffer; else inline -> propSet()).
+                  objects, CBTabBar Properties/Events, HTPropertyGrid (groups Position / the kind; propType():
+                  numbers, text, CUSTOM for choices() and events -> onBrowse = beginProp(): choices() list
+                  (cb_List, "other ..." cb_Input) / editEvent() = cbf_EditCode, HTCodeEdit + CEBuffer; it stores
+                  the value itself and returns NIL; typed -> onChanged = propChanged() -> propSet(); setValue
+                  from the program under lQuiet). info() refills the grid for another selection / tab
+                  (nPropSel = -1: valtype changed the Value row's kind), else only its values.
                   Events cbf_Events(): 1 line = block, more = STATIC FUNCTION (cbf_EventBlock). Right button /
                   Shift-F10 = HTContextMenu (copy/paste, pattern + align, Tab order); Ctrl-C/V = K_PGDN/K_INS +
                   HB_GTI_KBD_CTRL. F5 = the real dialog

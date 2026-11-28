@@ -1404,7 +1404,7 @@ RETURN
 
 STATIC PROCEDURE TestPropertyGrid()
 
-    LOCAL o, cName := "", xVal, nChg := 0
+    LOCAL o, cName := "", xVal, nChg := 0, oEv
 
     o := HTPropertyGrid():new()
     o:onChanged := {| c, x | nChg++, cName := c, xVal := x }
@@ -1448,6 +1448,20 @@ STATIC PROCEDURE TestPropertyGrid()
     o:setCurrent( "file" )
     o:handleKey( K_F4 )
     Assert( "HTPropertyGrid: F4 runs onBrowse", o:value( "file" ) == "b.dbf" )
+
+    o:addProperty( "code", "Code", HT_PROP_CUSTOM, "x" )
+    o:onBrowse := {| c, v | IIF( c == "code", v + "y", "b.dbf" ) }
+    o:setCurrent( "code" )
+    o:handleKey( Asc( "Z" ) )
+    Assert( "HTPropertyGrid: custom row is not typed into", o:value( "code" ) == "x" .AND. ! o:isEditing() )
+    o:handleKey( K_ENTER )
+    Assert( "HTPropertyGrid: Enter on a custom row runs onBrowse", o:value( "code" ) == "xy" )
+    oEv := HTMouseEvent():new( K_LDBLCLK, 0, 0 )
+    oEv:mouseRow := o:currentIndex() - 1
+    oEv:mouseCol := 20
+    o:mouseEvent( oEv )
+    Assert( "HTPropertyGrid: double click on a custom row runs onBrowse", o:value( "code" ) == "xyy" )
+    o:onBrowse := {| c, v | HB_SYMBOL_UNUSED( c ), HB_SYMBOL_UNUSED( v ), "b.dbf" }
 
     o:setCurrent( "name" )
     o:handleKey( Asc( "Z" ) )

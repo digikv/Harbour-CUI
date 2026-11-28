@@ -55,6 +55,13 @@ RETURN { { "label",    "Label (HTLabel)",                 10, 1, "Label" }, ;
          { "frame",    "Frame (HTFrame)",                 30, 6, "Frame" }, ;
          { "separator", "Line (HTSeparator)",             40, 1, "Line" } }
 
+/* the name of a kind on the palette ("GET", "Search" ...): a heading in the properties */
+STATIC FUNCTION cbf_TypeName( cType )
+
+    LOCAL n := AScan( cbf_Types(), {| a | a[ 1 ] == cType } )
+
+RETURN IIF( n == 0, cType, cbf_Types()[ n ][ 5 ] )
+
 /* the properties a kind has (besides col, row, width, height) */
 STATIC FUNCTION cbf_Props( cType )
 
@@ -794,15 +801,6 @@ RETURN { cPrg, cFunc, hForm[ "title" ] }
 
 /*----------------------------------------------------------- the designer */
 
-/* TBrowse skip over an array; aRec[ 1 ] is the current row */
-STATIC FUNCTION cbf_Skip( aRec, nLen, nRequest )
-
-    LOCAL nActual := IIF( nRequest > 0, Min( nRequest, nLen - aRec[ 1 ] ), Max( nRequest, 1 - aRec[ 1 ] ) )
-
-    aRec[ 1 ] += nActual
-
-RETURN nActual
-
 /* the lines of an event's code, without empty lines at the end */
 STATIC FUNCTION cbf_Lines( cCode )
 
@@ -813,10 +811,6 @@ STATIC FUNCTION cbf_Lines( cCode )
     ENDDO
 
 RETURN a
-
-/* a value for the browse: padded, so more can be typed (it is RTrim()-ed back) */
-STATIC FUNCTION cbf_Room( c )
-RETURN PadR( c, Len( c ) + 100 )
 
 /* a control in the list of objects and in messages: its name, else its text */
 STATIC FUNCTION cbf_Caption( h )
@@ -930,9 +924,9 @@ CLASS CBFormDlg FROM HTDialog
     DATA oObj                        /* the objects: the dialog and its controls */
     DATA oTabs                       /* Properties | Events */
     DATA nTab        INIT 1
-    DATA oProps                      /* the properties or the events of the selection */
+    DATA oProps                      /* HTPropertyGrid: the properties or the events of the selection */
     DATA aRows       INIT {}         /* the rows of oProps: { label, key } */
-    DATA aRec        INIT { 1 }      /* the current row of oProps */
+    DATA lQuiet      INIT .F.        /* oProps:setValue() from here: not a change by the user */
     DATA nPropSel    INIT -1         /* the selection and the tab the rows were made for */
     DATA nPropTab    INIT 0
     DATA oInfo
@@ -960,10 +954,14 @@ CLASS CBFormDlg FROM HTDialog
     METHOD align( cHow )
     METHOD refIndex()
     METHOD contextMenu( nAbsRow, nAbsCol, nX, nY )
-    METHOD propRow( n )
+    METHOD propLabel( cKey )
     METHOD propGet( cKey )
     METHOD propSet( cKey, cValue )
-    METHOD beginProp( nCol )
+    METHOD propType( cKey )
+    METHOD propValue( cKey )
+    METHOD propShow( cKey )
+    METHOD propChanged( cKey, xValue )
+    METHOD beginProp( cKey )
     METHOD choices( cKey )
     METHOD editEvent( cKey )
     METHOD focusProps( lOn )
@@ -1013,8 +1011,8 @@ METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
          " Right click, Shift-F10: menu", ;
          " F3 dialog  F5 try it  F2 save", ;
          " F9 generate the code", ;
-         " Properties: Enter, F2, typing", ;
-         "   edit; Left/Right: the tab;", ;
+         " Properties: Enter, typing edit;", ;
+         "   double click; Left/Right: tab;", ;
          "   Esc / Tab: back to the dialog" }
     nPH := Max( 6, nH - 3 - 2 - Len( aHelp ) )
 
@@ -1025,19 +1023,13 @@ METHOD create( cFile, hSet, bAdd ) CLASS CBFormDlg
     ::oTabs := CBTabBar():new( self )
     ::oTabs:oDlg := self
     ::oTabs:setGeometry( nW - nInfo, 1, nInfo, 1 )
-    ::oProps := HTBrowse():new( self )
+    /* typed values are edited in the grid; a list to choose from or the code of an event
+       is a custom row: Enter / F4 / double click run beginProp() */
+    ::oProps := HTPropertyGrid():new( self )
     ::oProps:setGeometry( nW - nInfo, 2, nInfo, nPH )
-    ::oProps:setGoTopBlock( {|| ::aRec[ 1 ] := 1 } )
-    ::oProps:setGoBottomBlock( {|| ::aRec[ 1 ] := Len( ::aRows ) } )
-    ::oProps:setSkipBlock( {| n | cbf_Skip( ::aRec, Len( ::aRows ), n ) } )
-    ::oProps:addColumn( "", {|| ::propRow( 1 ) }, 13 )
-    /* a string with room to type more: the browse edits a value as long as it gets it */
-    ::oProps:addColumn( "", {| x | IIF( x == NIL, cbf_Room( ::propGet( ::propRow( 2 ) ) ), ;
-        ::propSet( ::propRow( 2 ), x ) ) }, nInfo - 15 )
-    ::oProps:setColSep( e"\xB3" )
-    ::oProps:editable := .T.
-    ::oProps:onBeginEdit := {| nRow, nCol | HB_SYMBOL_UNUSED( nRow ), ::beginProp( nCol ) }
-    ::oProps:browse():colPos := 2
+    ::oProps:setNameWidth( 13 )
+    ::oProps:onChanged := {| cKey, x | ::propChanged( cKey, x ) }
+    ::oProps:onBrowse := {| cKey | ::beginProp( cKey ) }
 
     ::oInfo := CBInfoPanel():new( self )
     ::oInfo:setGeometry( nW - nInfo, 2 + nPH, nInfo, nH - 3 - 2 - nPH )
@@ -1054,37 +1046,58 @@ METHOD refresh() CLASS CBFormDlg
     ::info()
 RETURN NIL
 
-/* the right side: the objects, and the rows of the selection's properties / events */
+/* the right side: the objects, and the rows of the selection's properties / events.
+   The grid is filled again for another selection or tab (nPropSel = -1 forces it: a
+   row changed its type), else only its values follow the form (moved, sized ...) */
 METHOD info() CLASS CBFormDlg
 
-    LOCAL h, p, e
+    LOCAL h, p, e, r, cKeep := ""
 
     ::objList()
+    ::lQuiet := .T.
     IF ::nPropSel != ::nSel .OR. ::nPropTab != ::nTab
+        IF ::nPropSel == -1
+            cKeep := ::oProps:currentName()
+        ENDIF
         ::nPropSel := ::nSel
         ::nPropTab := ::nTab
         ::aRows := {}
+        ::oProps:clear()
         h := IIF( ::nSel == 0, NIL, ::hForm[ "controls" ][ ::nSel ] )
         IF ::nTab == 2
             FOR EACH e IN cbf_Events( IIF( h == NIL, "", h[ "type" ] ) )
                 AAdd( ::aRows, { e[ 2 ], e[ 1 ] } )
             NEXT
             IF Empty( ::aRows )
-                AAdd( ::aRows, { "(no events)", "" } )
+                ::oProps:addGroup( "(no events)" )
             ENDIF
         ELSEIF h == NIL
             AEval( { { "Name", "name" }, { "Title", "title" }, { "Width", "width" }, { "Height", "height" }, ;
                      { "Buttons", "buttons" }, { "Codepage", "codepage" } }, {| x | AAdd( ::aRows, x ) } )
         ELSE
+            ::oProps:addGroup( "Position" )
             AEval( { { "Column", "x" }, { "Row", "y" }, { "Width", "w" }, { "Height", "h" } }, {| x | AAdd( ::aRows, x ) } )
+        ENDIF
+        FOR EACH r IN ::aRows
+            ::oProps:addProperty( r[ 2 ], r[ 1 ], ::propType( r[ 2 ] ), ::propValue( r[ 2 ] ) )
+        NEXT
+        IF h != NIL .AND. ::nTab == 1
+            ::oProps:addGroup( cbf_TypeName( h[ "type" ] ) )
             FOR EACH p IN cbf_Props( h[ "type" ] )
                 AAdd( ::aRows, { cbf_PropLabel( p ), p } )
+                ::oProps:addProperty( p, cbf_PropLabel( p ), ::propType( p ), ::propValue( p ) )
             NEXT
         ENDIF
-        ::aRec[ 1 ] := 1
-        ::oProps:browse():goTop()
+        IF ! Empty( cKeep )
+            ::oProps:setCurrent( cKeep )
+        ENDIF
+    ELSE
+        FOR EACH r IN ::aRows
+            ::oProps:setValue( r[ 2 ], ::propValue( r[ 2 ] ) )
+        NEXT
     ENDIF
-    ::oProps:refreshAll()
+    ::lQuiet := .F.
+    ::repaintChild( ::oProps )
     ::repaintChild( ::oTabs )
 
 RETURN NIL
@@ -1321,9 +1334,47 @@ METHOD contextMenu( nAbsRow, nAbsCol, nX, nY ) CLASS CBFormDlg
 
 RETURN NIL
 
-/* the label (1) or the key (2) of the current row of the browse ("" before there are rows) */
-METHOD propRow( n ) CLASS CBFormDlg
-RETURN IIF( ::aRec[ 1 ] >= 1 .AND. ::aRec[ 1 ] <= Len( ::aRows ), ::aRows[ ::aRec[ 1 ] ][ n ], "" )
+/* the label of a row of the grid */
+METHOD propLabel( cKey ) CLASS CBFormDlg
+
+    LOCAL n := AScan( ::aRows, {| r | r[ 2 ] == cKey } )
+
+RETURN IIF( n == 0, cKey, ::aRows[ n ][ 1 ] )
+
+/* how the grid edits a key: a number, a list / an event (custom: beginProp()), text */
+METHOD propType( cKey ) CLASS CBFormDlg
+    DO CASE
+    CASE ::nTab == 2
+        RETURN HT_PROP_CUSTOM
+    CASE hb_AScan( { "x", "y", "w", "h", "len", "width", "height" }, cKey,,, .T. ) > 0
+        RETURN HT_PROP_NUMBER
+    CASE ::choices( cKey ) != NIL
+        RETURN HT_PROP_CUSTOM
+    ENDCASE
+RETURN HT_PROP_TEXT
+
+/* the value of a key as the grid shows it */
+METHOD propValue( cKey ) CLASS CBFormDlg
+    IF ::propType( cKey ) == HT_PROP_NUMBER
+        RETURN Val( ::propGet( cKey ) )
+    ENDIF
+RETURN ::propGet( cKey )
+
+/* the grid shows the value of a key again (it was changed or corrected here) */
+METHOD propShow( cKey ) CLASS CBFormDlg
+    ::lQuiet := .T.
+    ::oProps:setValue( cKey, ::propValue( cKey ) )
+    ::lQuiet := .F.
+RETURN NIL
+
+/* a value typed in the grid */
+METHOD propChanged( cKey, xValue ) CLASS CBFormDlg
+    IF ::lQuiet
+        RETURN NIL
+    ENDIF
+    ::propSet( cKey, IIF( HB_ISNUMERIC( xValue ), hb_ntos( xValue ), hb_CStr( xValue ) ) )
+    ::propShow( cKey )                    /* as stored: a width kept in its limits ... */
+RETURN NIL
 
 /* a property of the selection as text; an event: its first line */
 METHOD propGet( cKey ) CLASS CBFormDlg
@@ -1387,36 +1438,46 @@ METHOD propSet( cKey, cValue ) CLASS CBFormDlg
 
 RETURN NIL
 
-/* Enter / F2 / typing / double click on a row: an event opens its editor, a property with
-   some values a list to choose from; the rest is typed in the cell (.T.) */
-METHOD beginProp( nCol ) CLASS CBFormDlg
+/* Enter / F4 / double click on a custom row of the grid: an event opens its editor, a
+   property with some values a list to choose from ("other ..." asks for the text).
+   Stores the value itself and returns NIL, so the grid does not store the shown text. */
+METHOD beginProp( cKey ) CLASS CBFormDlg
 
-    LOCAL cKey := ::propRow( 2 ), a, n, cCur
+    LOCAL a, n, cCur, c
 
-    IF nCol != 2 .OR. Empty( cKey )
-        RETURN .F.
+    IF Empty( cKey )
+        RETURN NIL
     ENDIF
     IF ::nTab == 2
         ::editEvent( cKey )
-        RETURN .F.
+        RETURN NIL
     ENDIF
     a := ::choices( cKey )
-    IF a == NIL .OR. Empty( a )
-        RETURN .T.
+    IF Empty( a )
+        RETURN NIL
     ENDIF
     cCur := Upper( AllTrim( ::propGet( cKey ) ) )
     n := AScan( a, {| x | x[ 2 ] != NIL .AND. Upper( x[ 2 ] ) == cCur } )
-    n := cb_List( ::propRow( 1 ), cbf_Col( a, 1 ), Max( 1, n ) )
+    n := cb_List( ::propLabel( cKey ), cbf_Col( a, 1 ), Max( 1, n ) )
     IF n == 0
-        RETURN .F.
+        RETURN NIL
     ENDIF
-    IF a[ n ][ 2 ] == NIL                 /* other ...: typed in the cell */
-        RETURN .T.
+    c := a[ n ][ 2 ]
+    IF c == NIL                           /* other ...: typed */
+        c := cb_Input( ::propLabel( cKey ), ::propLabel( cKey ) + ":", ::propGet( cKey ) )
+        IF Empty( c )
+            RETURN NIL
+        ENDIF
     ENDIF
-    ::propSet( cKey, a[ n ][ 2 ] )
-    ::oProps:refreshCurrent()
+    ::propSet( cKey, c )
+    IF cKey == "valtype"                  /* Value: a list for L, typed otherwise */
+        ::nPropSel := -1
+        ::info()
+    ELSE
+        ::propShow( cKey )
+    ENDIF
 
-RETURN .F.
+RETURN NIL
 
 /* the values of a property to choose from: { shown, value (NIL = type another) }; NIL = typed */
 METHOD choices( cKey ) CLASS CBFormDlg
@@ -1501,7 +1562,7 @@ METHOD editEvent( cKey ) CLASS CBFormDlg
     ENDIF
     h[ cKey ] := c
     ::lChanged := .T.
-    ::oProps:refreshCurrent()
+    ::propShow( cKey )
     ::repaintChild( ::oCanvas )
 
 RETURN NIL
@@ -1510,7 +1571,6 @@ RETURN NIL
 METHOD focusProps( lOn ) CLASS CBFormDlg
 
     ::setFocusChild( IIF( lOn, ::oProps, ::oCanvas ) )
-    ::oProps:browse():colPos := 2
     ::repaintChild( ::oProps )
     ::repaintChild( ::oObj )
     ::repaintChild( ::oCanvas )
@@ -1653,7 +1713,7 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBFormDlg
         RETURN
     ENDIF
 
-    /* the properties: the browse edits; Esc / Tab go back to the dialog */
+    /* the properties: the grid edits; Esc / Tab go back to the dialog */
     IF ::focusWidget() == ::oProps
         IF ! ::oProps:isEditing()
             SWITCH nKey
@@ -1668,10 +1728,6 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CBFormDlg
                 RETURN
             CASE K_LEFT  ; ::setTab( 1 ) ; RETURN
             CASE K_RIGHT ; ::setTab( 2 ) ; RETURN
-            CASE K_ENTER
-                ::oProps:browse():colPos := 2
-                ::oProps:beginEdit( 0 )
-                RETURN
             CASE K_F5 ; ::preview() ; RETURN
             CASE K_F9 ; ::generate() ; RETURN
             ENDSWITCH

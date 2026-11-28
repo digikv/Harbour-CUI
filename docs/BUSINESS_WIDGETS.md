@@ -88,9 +88,10 @@ Fajl [src/HTWidget/HTMarkdownView.prg](../src/HTWidget/HTMarkdownView.prg). Prik
 Fajl [src/HTWidget/HTPropertyGrid.prg](../src/HTWidget/HTPropertyGrid.prg). Dve kolone, Osobina | Vrednost.
 
 - `addProperty( cName, cLabel, cType, xValue [, aChoices ] )` sa
-  `HT_PROP_TEXT` / `NUMBER` / `LOGICAL` / `LIST` / `COLOR` / `FILE`.
+  `HT_PROP_TEXT` / `NUMBER` / `LOGICAL` / `LIST` / `COLOR` / `FILE` / `CUSTOM`.
 - `addGroup( cTitle )` je zaglavlje (nije editabilno). `value` / `setValue`, `onChanged( cName, xValue )`.
 - Tekst i broj: kucanje + Enter. Logičko: Space. Lista i boja: Left/Right. Fajl: F4 ili `onBrowse`.
+- `HT_PROP_CUSTOM`: u red se ne kuca; Enter, F4 ili dupli klik pozivaju `onBrowse( cName, cValue )` (lista za izbor, editor koda ...), a vrednost koju vrati (ako nije NIL) se upisuje. Dupli klik na ostale redove = Enter. Primer: inspektor u dizajneru dijaloga CuiBuilder-a.
 - `setNameWidth( n )`, `setReadOnly( cName, l )`. Boje browse / get.
 
 ## Primer i provera

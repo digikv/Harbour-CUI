@@ -285,8 +285,9 @@ made the way of the designer of HwGUI (Kresin):
   under the title bar of a dialog (shadow, buttons at the bottom) - the selected control in the
   color of a selection;
 - **the object inspector** on the right: the objects (the dialog and its controls) in a combo box,
-  the tabs **Properties** / **Events** and a browse of their values. Enter, F2 or typing edits a
-  value in place, Enter saves it and the dialog is drawn again. A property with only some values
+  the tabs **Properties** / **Events** and a property grid (HTPropertyGrid) of their values,
+  grouped (Position, then the kind of the control). Enter or typing edits a value in place, Enter
+  saves it and the dialog is drawn again; a double click edits too. A property with only some values
   (Type C/N/D/L, Value .T./.F., the item of a combo box / list, the buttons of the dialog) is chosen
   from a list. An event (onClicked, VALID, WHEN, onChanged, onToggled, onInit / onAccept of the
   dialog) opens an editor of its code (Harbour colors, F2 = OK). Left / Right switch the tab,
