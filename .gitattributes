@@ -5,3 +5,7 @@
 *.bdf text eol=lf
 fonts.dir text eol=lf
 *.ttf binary
+# Harbour sources (GitHub language statistics)
+*.prg linguist-language=Harbour
+*.ch linguist-language=Harbour
+*.hb linguist-language=Harbour
