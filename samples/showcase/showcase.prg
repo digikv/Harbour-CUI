@@ -57,7 +57,7 @@ PROCEDURE Main()
     LOCAL oToolBar
     LOCAL oTab
     LOCAL oTextEdit, oScrollBar
-    LOCAL oTaskList, oPermList
+    LOCAL oTaskList, oPermList, oSearch
     /* responsive layout (character cells) */
     LOCAL nW, nH, nCW, nCH
     LOCAL nYTool, nYBody, nYBtn, nYStat, nBodyH, nTopH, nBotH
@@ -206,6 +206,21 @@ PROCEDURE Main()
                 PadR( "Hired:", 7 ), "@D", NIL, NIL, "Hire date", ;
                 {|v| UpdateStatus( "Hired: " + DToC( v ) ) }, .F., .F., nGetW )
     oGet:move( nX1 + 2, nY )
+    nY += 2
+
+    /* a search box (HTSearchBox): typing filters the departments */
+    IF nY < nYBody + nTopH - 1
+        HTLabel():new( "Dept:", w1 ):move( nX1 + 2, nY )
+        oSearch := HTSearchBox():new( w1 )
+        oSearch:setGeometry( nX1 + 10, nY, nGetW - 8, 1 )
+        oSearch:placeholder := "Type to search..."
+        oSearch:setItems( { { "D10", "Development" }, { "D20", "Design" }, { "D30", "Sales" }, ;
+                            { "D40", "Support" }, { "D50", "Finance" }, { "D60", "Human Resources" }, ;
+                            { "D70", "Marketing" }, { "D80", "Operations" } } )
+        oSearch:detailsBlock := {| x | { { "Code", x[ 1 ] } } }
+        oSearch:onSelected := {| x | UpdateStatus( "Dept: " + x[ 2 ] ) }
+        oSearch:onCleared := {|| UpdateStatus( "Dept cleared" ) }
+    ENDIF
 
     nY := nYBody + nTopH + 1
     sep := HTSeparator():new( w1 )
@@ -312,7 +327,7 @@ PROCEDURE Main()
 
     oTextEdit := HTTextEdit():new()
     oTextEdit:move( 0, 0 )
-    oTextEdit:resize( Max( 10, nW2 - 2 ), nInnerH )
+    oTextEdit:resize( Max( 10, nW2 - 1 ), nInnerH )
     oTextEdit:text := "HBTui multi-line text editor." + hb_eol() + ;
                       "Arrows, Insert/Delete, Home/End." + hb_eol() + ;
                       "Ctrl+C/X/V clipboard, PgUp/PgDn." + hb_eol() + ;
