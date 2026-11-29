@@ -9,5 +9,5 @@ incpaths=include
 libpaths=lib/${hb_plat}/${hb_comp}
 libs=hbtui
 
-{unix|linux|darwin}gt=gtxwc
+{unix&!android}gt=gtxwc
 {win}gt=gtwvt
