@@ -125,7 +125,7 @@ cd samples/game && hbmk2 nebula.prg hbmk.hbm && ./nebula
 cd samples/cbro && hbmk2 cbro.hbp && ./cbro
 ```
 
-### The same programs as GUI programs (Windows)
+### The same programs as GUI programs (Windows, Linux)
 
 [Harbour-GUI](https://github.com/digikv/Harbour-GUI) draws Harbour-CUI programs, unchanged, as
 GPU windows (SDL3 + Dear ImGui) in a Windows 11 look. With it next to the Harbour-CUI folder
@@ -151,6 +151,9 @@ find gcc on the PATH or in `C:\msys64\mingw32` and build the Harbour-CUI library
 missing; `HBMK2` and `HBGUI` (the Harbour-GUI folder) point elsewhere. `samples\cbro\build-gui`
 takes the options of its `build.bat` (`letodb`, `commercial`, `update`). The same with hbmk2
 alone: add `..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -o<name>` to the usual command.
+
+Linux: `build-gui.sh` next to each `.bat`, the same way (`cd samples && ./build-gui.sh`,
+`samples/cbro/build-gui.sh letodb`, ...); it needs `libx11-dev`.
 
 ## Origin
 
