@@ -92,6 +92,7 @@ tools use: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md); details: [docs/FEATURES
 | `logview` | HTLogView: a command typed above runs, its output comes line by line; Ctrl-K stops it |
 | `wizard` | HTWizard + HTStepper: an invoice in three steps, a check on each |
 | `hexview` | HTHexView + HTBreadcrumb: a file in hex, its path to click |
+| `sidebar` | HTSideBar: a navigation pane with groups and badges, the page beside it; folds to its icons |
 | `get` | HTGet with PICTURE / VALID / WHEN |
 | `layout` / `hbox_layout` / `grid_layout` | Layout managers |
 | `editor` | HTLineEdit + HTTextEdit |

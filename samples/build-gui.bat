@@ -48,7 +48,7 @@ if not exist ..\lib\win\mingw\libhbtui.a (
 )
 
 set LIST=%*
-if "%LIST%"=="" set LIST=amount browse business charts color\color_01 color\color_02 controls datepicker dialog editor filedialog fonteditor game\nebula get grid_layout hbox_layout hello helpline hexview layout logview menu\menu menu\menu_01 progress searchbox showcase tasks theme theme_editor toast unicode window\window_01 wizard
+if "%LIST%"=="" set LIST=amount browse business charts color\color_01 color\color_02 controls datepicker dialog editor filedialog fonteditor game\nebula get grid_layout hbox_layout hello helpline hexview layout logview menu\menu menu\menu_01 progress searchbox showcase sidebar tasks theme theme_editor toast unicode window\window_01 wizard
 set FAILED=
 for %%s in (%LIST%) do call :one %%s
 if defined FAILED (

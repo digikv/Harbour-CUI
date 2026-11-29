@@ -42,7 +42,7 @@ if ! ls ../lib/linux/*/libhbtui.a >/dev/null 2>&1; then
 fi
 
 LIST="$*"
-[ -n "$LIST" ] || LIST="amount browse business charts color/color_01 color/color_02 controls datepicker dialog editor filedialog fonteditor game/nebula get grid_layout hbox_layout hello helpline hexview layout logview menu/menu menu/menu_01 progress searchbox showcase tasks theme theme_editor toast unicode window/window_01 wizard"
+[ -n "$LIST" ] || LIST="amount browse business charts color/color_01 color/color_02 controls datepicker dialog editor filedialog fonteditor game/nebula get grid_layout hbox_layout hello helpline hexview layout logview menu/menu menu/menu_01 progress searchbox showcase sidebar tasks theme theme_editor toast unicode window/window_01 wizard"
 FAILED=
 for s in $LIST; do
     d=${s%%/*}

@@ -52,6 +52,7 @@ PROCEDURE Main()
     TestLogView()
     TestWizard()
     TestBreadcrumb()
+    TestSideBar()
     TestHexView()
     TestTreeView()
     TestSplitter()
@@ -1194,6 +1195,49 @@ STATIC PROCEDURE TestBreadcrumb()
     Assert( "HTBreadcrumb: all fits", o:text( 40 ) == "/ " + ht_glyph( 0x203A, ">" ) + " home " + ht_glyph( 0x203A, ">" ) + " user " + ht_glyph( 0x203A, ">" ) + " src" )
     Assert( "HTBreadcrumb: narrow keeps the end", Right( o:text( 12 ), 3 ) == "src" .AND. o:partAt( 0 ) == 0 )
     Assert( "HTBreadcrumb: partAt", ( o:text( 40 ), o:partAt( 0 ) == 1 .AND. o:partAt( 4 ) == 2 ) )
+
+RETURN
+
+STATIC PROCEDURE TestSideBar()
+
+    LOCAL o := HTSideBar():new(), aSel := {}, aFold := {}
+
+    o:setGeometry( 0, 0, 20, 8 )
+    o:onSelected := {| c, n | AAdd( aSel, { c, n } ) }
+    o:onCollapsed := {| l, w | AAdd( aFold, { l, w } ) }
+    o:setTitle( "Menu" )
+    o:addItem( "home", "Home", "H" )
+    o:addGroup( "Documents" )
+    o:addItem( "inv", "Invoices", "I" )
+    o:addItem( "ord", "Orders", "O" )
+    o:addItem( "set", "Settings", "S", .T. )
+    Assert( "HTSideBar: the first item is current", o:current() == "home" .AND. o:cursor() == 1 )
+    Assert( "HTSideBar: rows", o:itemAt( 0 ) == -1 .AND. o:itemAt( 1 ) == 1 .AND. o:itemAt( 2 ) == 2 .AND. o:itemAt( 7 ) == 5 .AND. o:itemAt( 6 ) == 0 )
+    Assert( "HTSideBar: Down skips the heading", ( o:handleKey( K_DOWN ), o:cursor() == 3 ) )
+    o:handleKey( K_ENTER )
+    Assert( "HTSideBar: Enter selects", o:current() == "inv" .AND. Len( aSel ) == 1 .AND. aSel[ 1 ][ 1 ] == "inv" .AND. aSel[ 1 ][ 2 ] == 3 )
+    Assert( "HTSideBar: End = the bottom item", ( o:handleKey( K_END ), o:cursor() == 5 ) )
+    Assert( "HTSideBar: Down stops at the end", ( o:handleKey( K_DOWN ), o:cursor() == 5 ) )
+    Assert( "HTSideBar: a letter", ( o:handleKey( Asc( "o" ) ), o:cursor() == 4 ) )
+    o:setItemEnabled( "ord", .F. )
+    Assert( "HTSideBar: a disabled item is skipped", o:cursor() != 4 .AND. ( o:handleKey( K_HOME ), o:handleKey( K_DOWN ), o:handleKey( K_DOWN ), o:cursor() == 5 ) )
+    o:setCurrent( "home" )
+    Assert( "HTSideBar: setCurrent, no onSelected", o:current() == "home" .AND. Len( aSel ) == 1 )
+    o:setBadge( "inv", 3 )
+    Assert( "HTSideBar: badge", o:badge( "inv" ) == "3" .AND. Right( o:rowText( 3 ), 2 ) == "3 " )
+    o:setBadge( "inv", 150 )
+    Assert( "HTSideBar: badge over 99", o:badge( "inv" ) == "99+" )
+    Assert( "HTSideBar: row of the current item", o:rowText( 1 ) == PadR( ht_glyph( 0x258E, ">" ) + " H  Home", 20 ) )
+    Assert( "HTSideBar: heading", RTrim( o:rowText( 2 ) ) == " Documents" )
+    o:handleKey( K_LEFT )
+    Assert( "HTSideBar: Left folds", o:isCollapsed() .AND. o:width == 5 .AND. o:expandedWidth == 20 .AND. Len( aFold ) == 1 .AND. aFold[ 1 ][ 2 ] == 5 )
+    Assert( "HTSideBar: folded row", o:rowText( 1 ) == ht_glyph( 0x258E, ">" ) + " H  " .AND. Left( o:rowText( 2 ), 2 ) == " " + ht_glyph( 0x2500, "-" ) )
+    o:handleKey( K_RIGHT )
+    Assert( "HTSideBar: Right unfolds", ! o:isCollapsed() .AND. o:width == 20 .AND. aFold[ 2 ][ 1 ] == .F. )
+    o:setGeometry( 0, 0, 20, 4 )
+    o:handleKey( K_HOME )
+    o:handleKey( K_DOWN )
+    Assert( "HTSideBar: short - the bottom item stays, the cursor in sight", o:itemAt( 3 ) == 5 .AND. ( o:itemAt( 1 ) == 3 .OR. o:itemAt( 2 ) == 3 ) )
 
 RETURN
 

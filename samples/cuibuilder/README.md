@@ -304,7 +304,7 @@ made the way of the designer of HwGUI (Kresin):
 
 | Key | Command |
 |---|---|
-| Ins, the palette | add a control: label, text field (HTLineEdit), GET with PICTURE (HTGet), button, check box, radio button, combo box, list, text of several lines (HTTextEdit), number with arrows (HTSpinner), progress bar, frame, line (HTSeparator), search box (HTSearchBox), date with a calendar (HTDatePicker), amount with a calculator (HTAmountEdit) |
+| Ins, the palette | add a control: label, text field (HTLineEdit), GET with PICTURE (HTGet), button, check box, radio button, combo box, list, text of several lines (HTTextEdit), number with arrows (HTSpinner), progress bar, frame, line (HTSeparator), search box (HTSearchBox), date with a calendar (HTDatePicker), amount with a calculator (HTAmountEdit), navigation pane (HTSideBar) |
 | arrows / Ctrl + arrows | move / size the selected control (no selection: Ctrl + arrows size the dialog) |
 | Tab / Shift-Tab | the next / previous control |
 | Enter, double click | to the properties on the right: position, size, name (the variable), text, PICTURE, type and length of a GET, items, start value; the events: VALID / WHEN, the action of a button (`ok`, `cancel`, a function or code), onChanged / onToggled |
@@ -338,6 +338,11 @@ it, es, ru, zh, ja, ko: the names, the format, the first day of the week; empty 
 type; F4 / `=` open a calculator under it, `+ * /` start an operation. Its properties:
 *Decimals* (0..4, from a list), *Minimum* / *Maximum* (empty = no limit), *Value*. Event:
 onChanged (`nValue`). The result has the number (`value()`).
+
+**Sidebar** (HTSideBar, `Sidebar` on the palette): a navigation pane. Its properties: *Text* - the
+title next to ≡, *Items (a,b,c)* - the items, `-Title` makes a group heading (`Home,-Sales,Customers`),
+an item's text is its id; *Value* - the current item (from a list; empty = the first). Event:
+onSelected (`cId, nIndex`). The result has the id of the current item (`current()`).
 
 **Search box** (HTSearchBox, `Search` on the palette): the searchbox of Digi knjigovodstvo -
 typing finds the items (name, code, tax number; Latin finds Cyrillic) in a list under the field.

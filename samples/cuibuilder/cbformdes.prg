@@ -51,6 +51,7 @@ RETURN { { "label",    "Label (HTLabel)",                 10, 1, "Label" }, ;
          { "date",     "Date with a calendar (HTDatePicker)", 13, 1, "Date" }, ;
          { "amount",   "Amount with a calculator (HTAmountEdit)", 16, 1, "Amount" }, ;
          { "memo",     "Text, several lines (HTTextEdit)", 30, 5, "Memo" }, ;
+         { "sidebar",  "Navigation pane (HTSideBar)",     22, 10, "Sidebar" }, ;
          { "spinner",  "Number with arrows (HTSpinner)",  20, 1, "Spinner" }, ;
          { "progress", "Progress bar (HTProgressBar)",    20, 1, "Progress" }, ;
          { "frame",    "Frame (HTFrame)",                 30, 6, "Frame" }, ;
@@ -94,6 +95,7 @@ STATIC FUNCTION cbf_Props( cType )
     CASE "searchbox" ; RETURN { "name", "placeholder", "source", "details", "value" }
     CASE "date"     ; RETURN { "name", "lang", "placeholder", "value" }
     CASE "amount"   ; RETURN { "name", "decimals", "min", "max", "value" }
+    CASE "sidebar"  ; RETURN { "name", "text", "items", "value" }
     CASE "frame"    ; RETURN { "text" }
     ENDSWITCH
 
@@ -116,6 +118,7 @@ STATIC FUNCTION cbf_Events( cType )
     CASE "spinner"  ; RETURN { { "onchanged", "onChanged", "nValue" } }
     CASE "date"     ; RETURN { { "onchanged", "onChanged", "dDate" } }
     CASE "amount"   ; RETURN { { "onchanged", "onChanged", "nValue" } }
+    CASE "sidebar"  ; RETURN { { "onselected", "onSelected", "cId, nIndex" } }
     CASE "searchbox" ; RETURN { { "onselected", "onSelected", "xItem, xValue" }, { "oncleared", "onCleared", "" }, ;
                                 { "onadd", "onAdd", "" } }
     ENDSWITCH
@@ -227,6 +230,7 @@ STATIC FUNCTION cbf_Control( cType, nX, nY, aForm )
     CASE "progress" ; h[ "value" ] := "0" ; EXIT
     CASE "date"     ; h[ "lang" ] := "" ; h[ "placeholder" ] := "" ; h[ "value" ] := "today" ; EXIT
     CASE "amount"   ; h[ "decimals" ] := "2" ; h[ "min" ] := "" ; h[ "max" ] := "" ; h[ "value" ] := "0" ; EXIT
+    CASE "sidebar"  ; h[ "text" ] := "" ; h[ "items" ] := "Home,-Documents,Invoices,Orders" ; h[ "value" ] := "" ; EXIT
     CASE "searchbox" ; h[ "placeholder" ] := "Search ..." ; h[ "source" ] := "" ; h[ "details" ] := "" ; h[ "value" ] := "" ; EXIT
     CASE "frame"    ; h[ "text" ] := "Group" ; EXIT
     ENDSWITCH
@@ -343,6 +347,12 @@ STATIC FUNCTION cbf_Build( hForm, hCtl, hVar, aObj )
         CASE "separator"
             o := HTSeparator():new( dlg )
             EXIT
+        CASE "sidebar"
+            o := HTSideBar():new( dlg )
+            o:setTitle( hb_HGetDef( h, "text", "" ) )
+            AEval( hb_ATokens( hb_HGetDef( h, "items", "" ), "," ), {| x | cbf_SideBarAdd( o, AllTrim( x ) ) } )
+            o:setCurrent( AllTrim( hb_HGetDef( h, "value", "" ) ) )
+            EXIT
         CASE "amount"
             o := HTAmountEdit():new( dlg )
             o:setDecimals( cbf_Num( hb_HGetDef( h, "decimals", "2" ) ) )
@@ -386,6 +396,15 @@ STATIC FUNCTION cbf_Build( hForm, hCtl, hVar, aObj )
     ENDIF
 
 RETURN dlg
+
+/* an entry of a sidebar's items: "-Title" = a group heading, else an item (its text is its id) */
+STATIC PROCEDURE cbf_SideBarAdd( o, c )
+    IF Left( c, 1 ) == "-"
+        o:addGroup( SubStr( c, 2 ) )
+    ELSEIF ! Empty( c )
+        o:addItem( c, c )
+    ENDIF
+RETURN
 
 STATIC FUNCTION cbf_VarBlock( hVar, cName )
 RETURN {| x | IIF( x == NIL, hVar[ cName ], hVar[ cName ] := x ) }
@@ -556,6 +575,17 @@ STATIC FUNCTION cbf_Code( hForm, cFrom, cFunc )
         CASE "progress"
             c += "    " + cO + " := HTProgressBar():new( dlg )" + cEol
             c += "    " + cO + ":setValue( hb_HGetDef( hValues, " + x + ", " + hb_ntos( cbf_Num( h[ "value" ] ) ) + " ) )" + cEol
+            EXIT
+        CASE "sidebar"
+            /* the items: "-Title" = a group heading, else an item whose id is its text */
+            c += "    " + cO + " := HTSideBar():new( dlg )" + cEol
+            IF ! Empty( hb_HGetDef( h, "text", "" ) )
+                c += "    " + cO + ":setTitle( " + cbf_Lit( h[ "text" ] ) + " )" + cEol
+            ENDIF
+            c += "    AEval( { " + cbf_ItemsExp( hb_HGetDef( h, "items", "" ) ) + " }, {| x | IIF( Left( x, 1 ) == " + '"-"' + ", " + ;
+                 cO + ":addGroup( SubStr( x, 2 ) ), " + cO + ":addItem( x, x ) ) } )" + cEol
+            c += "    " + cO + ":setCurrent( hb_HGetDef( hValues, " + x + ", " + cbf_Lit( AllTrim( hb_HGetDef( h, "value", "" ) ) ) + " ) )" + cEol
+            AAdd( aRet, x + " => " + cO + ":current()" )
             EXIT
         CASE "amount"
             c += "    " + cO + " := HTAmountEdit():new( dlg )" + cEol
@@ -1567,6 +1597,14 @@ METHOD choices( cKey ) CLASS CBFormDlg
         a := {}
         FOR EACH x IN hb_ATokens( h[ "items" ], "," )
             AAdd( a, { hb_ntos( x:__enumIndex() ) + ". " + AllTrim( x ), hb_ntos( x:__enumIndex() ) } )
+        NEXT
+        RETURN a
+    CASE cKey == "value" .AND. h[ "type" ] == "sidebar"
+        a := { { "(the first item)", "" } }
+        FOR EACH x IN hb_ATokens( h[ "items" ], "," )
+            IF ! Empty( x ) .AND. ! Left( AllTrim( x ), 1 ) == "-"
+                AAdd( a, { AllTrim( x ), AllTrim( x ) } )
+            ENDIF
         NEXT
         RETURN a
     ENDCASE
