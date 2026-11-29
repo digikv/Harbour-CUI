@@ -183,6 +183,44 @@ Tested in WSL (Ubuntu 24.04) as root, Harbour in `/opt/harbour-core`.
    OS commands `sh -c`. For CJK text install `xfonts-unifont` and build the "Unifont Cell" font
    (`tools/unifont-cell.sh` in the repository).
 
+### Android (abro.apk)
+
+CBro as an Android app, drawn by Harbour-GUI (`tools/hbapk.hb` there; Windows commands, the
+same works on Linux). Needs the Android SDK with the NDK, a JDK, Harbour built from source and
+Harbour-GUI next to this repository.
+
+1. Harbour and Harbour-CUI for Android (once): `hbrun ..\..\..\Harbour-GUI\tools\hbapk.hb -setup`
+2. The contribs CBro needs, for Android (in Harbour's `contrib` folder; `HB_WITH_*` keep hbmk2
+   from taking the host's headers). `HB_PLATFORM=android HB_COMPILER=clang` with
+   `HB_USER_CFLAGS=--target=aarch64-linux-android24 -fPIC` for `hbrun make.hb hbmemio hbziparc rddsql`,
+   then minizip, hbmzip, sqlite3 and sddsqlt3 directly:
+
+   ```
+   set T=-plat=android -comp=clang -cflag=--target=aarch64-linux-android24 -cflag=-fPIC
+   set L=<harbour>\libndroid\clang
+   set HB_WITH_SQLITE3=<harbour>\contribrd\sqlite3
+   set HB_WITH_MINIZIP=<harbour>\contrib\hbmziprd\minizip
+   set HB_WITH_ZLIB=<harbour>\srcrd\zlib
+   hbmk2 hbmziprd\minizip\minizip.hbp %T% -o%L%\minizip
+   hbmk2 hbmzip\hbmzip.hbp %T% -o%L%\hbmzip
+   hbmk2 3rd\sqlite3\sqlite3.hbp %T% -o%L%\sqlite3
+   hbmk2 sddsqlt3\sddsqlt3.hbp %T% -o%L%\sddsqlt3
+   ```
+
+   (the NDK's `bin` and a copy of its `llvm-ar.exe` named `ar.exe` on the PATH)
+3. LetoDBf's client: `hbmk2 rddleto.hbp %T% -o<this folder>\libndroid\letodbfddleto`
+4. The app:
+
+   ```
+   hbrun ..\..\..\Harbour-GUI\tools\hbapk.hb cbro.hbp -oabro.apk -name=ABro -id=org.harbour.abro -icon=cbro-android.png -landscape
+   adb install -r abro.apk
+   ```
+
+No ODBC on Android (SQLite is there). Tables are opened from the app's own folder
+(`/data/data/org.harbour.abro/files`); a debug build takes files with
+`adb push x.dbf /data/local/tmp/` + `adb shell run-as org.harbour.abro cp /data/local/tmp/x.dbf files/`.
+Touch: tap = click, hold = right click, swipe = scroll, two-finger tap = keyboard, Back = Esc.
+
 ## Run
 
 ```

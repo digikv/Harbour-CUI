@@ -39,7 +39,11 @@
 #include "hbgtinfo.ch"
 
 REQUEST DBFCDX, DBFNTX, DBFFPT, HB_MEMIO
+#ifdef __PLATFORM__ANDROID
+REQUEST SQLMIX, SDDSQLITE3              /* Android has no ODBC */
+#else
 REQUEST SQLMIX, SDDODBC, SDDSQLITE3
+#endif
 REQUEST LETO
 
 #define CB_VERSION   "1.1.3"
@@ -958,7 +962,11 @@ RETURN
 STATIC PROCEDURE SqlDialog()
 
     LOCAL dlg, oType, oConn, oEdit, oBtn, nW, nH, cConn := s_cSqlConn, nResult := 0, oHint
+#ifdef __PLATFORM__ANDROID
+    LOCAL aTypes := { "SQLITE3" }
+#else
     LOCAL aTypes := { "SQLITE3", "ODBC" }
+#endif
 
     nW := Min( 92, ht_ScreenMaxCol() - 4 )
     nH := Min( 24, ht_ScreenMaxRow() - 4 )

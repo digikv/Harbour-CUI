@@ -36,7 +36,7 @@ hbziparc.hbc
 hbmzip.hbc
 hbmemio.hbc
 rddsql.hbc
-sddodbc.hbc
+{!android}sddodbc.hbc
 sddsqlt3.hbc
 {win}hbwin.hbc
 
@@ -49,3 +49,5 @@ sddsqlt3.hbc
 {CBRO_LETODB}-Llib/${hb_plat}/letodb
 -lrddleto
 {win}-lws2_32
+# Android (hbapk.hb of Harbour-GUI): the contribs above built for Android, LetoDBf's client in
+# lib/android/letodbf; no ODBC there
