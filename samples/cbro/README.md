@@ -20,6 +20,11 @@ Ready-to-run programs, no build needed: **[CBro 1.1.3 release](https://github.co
 Unpack and run `cbro` (`cbro /DEMO` opens demo tables, `cbro /?` lists the parameters). Both are
 the GPL build with the LetoDBf client. To build CBro yourself, see [Build](#build).
 
+**Android**: **[ABro 1.1.3 release](https://github.com/digikv/Harbour-CUI/releases/tag/abro-1.1.3)**,
+`abro-1.1.3.apk` (Android 7+, arm64): CBro as an Android app, drawn by Harbour-GUI. At the first
+start it asks for "All files access" and then opens tables in Download (see
+[Android](#android-abroapk)).
+
 New in 1.1.3: Report Form to Word (`.docx`) and Excel (`.xlsx`); SQLite to DBF; the newer field
 types (integer, autoincrement, double, currency, date-time, varchar, blob ...) in the structure
 editor, with a list for the type and keys (+ Ins Del, Alt-A I D S T); the real number of rows an
