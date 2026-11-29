@@ -76,7 +76,7 @@ PROCEDURE Main( ... )
     s_oApp:setDisplaySize( Max( 25, aSize[ 1 ] ), Max( 80, aSize[ 2 ] ) )
     ht_cuiSetupDisplay( s_oApp:rows(), s_oApp:cols() )
     hb_gtInfo( HB_GTI_WINTITLE, "CuiBuilder" )
-    hb_gtInfo( HB_GTI_ICONRES, 1 )
+    hb_gtInfo( HB_GTI_ICONRES, 1 )                 /* cuibuilder.ico (cuibuilder.rc), Windows */
     IF ! Empty( s_hSet[ "view" ][ "theme" ] ) .AND. HTTheme():hasTheme( s_hSet[ "view" ][ "theme" ] )
         HTTheme():loadTheme( s_hSet[ "view" ][ "theme" ] )
     ENDIF

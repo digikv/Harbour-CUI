@@ -20,3 +20,4 @@ hbziparc.hbc
 ../cedit/cebuffer.prg
 ../cedit/cesyntax.prg
 {win}cbwin.c
+{win}cuibuilder.rc
