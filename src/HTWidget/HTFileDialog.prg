@@ -368,6 +368,15 @@ METHOD FUNCTION roots() CLASS HTFileDialog
             AAdd( a, ::rootOf( ::Fdir ) )
         ENDIF
     ENDIF
+#elif defined( __PLATFORM__ANDROID )
+    /* Download, the shared storage, the app's own folder (set by Harbour-GUI's
+       activity), then / (most of it cannot be read) */
+    FOR EACH c IN { GetEnv( "HG_DOWNLOAD" ), GetEnv( "HG_STORAGE" ), GetEnv( "HG_FILES" ) }
+        IF ! Empty( c ) .AND. hb_DirExists( c )
+            AAdd( a, ::dirSep( c ) )
+        ENDIF
+    NEXT
+    AAdd( a, "/" )
 #else
     AAdd( a, "/" )
     c := GetEnv( "HOME" )

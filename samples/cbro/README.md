@@ -214,13 +214,13 @@ Harbour-GUI next to this repository.
 4. The app:
 
    ```
-   hbrun ..\..\..\Harbour-GUI\tools\hbapk.hb cbro.hbp -oabro.apk -name=ABro -id=org.harbour.abro -icon=cbro-android.png -landscape
+   hbrun ..\..\..\Harbour-GUI\tools\hbapk.hb cbro.hbp -oabro.apk -name=ABro -id=org.harbour.abro -icon=cbro-android.png -landscape -storage
    adb install -r abro.apk
    ```
 
-No ODBC on Android (SQLite is there). Tables are opened from the app's own folder
-(`/data/data/org.harbour.abro/files`); a debug build takes files with
-`adb push x.dbf /data/local/tmp/` + `adb shell run-as org.harbour.abro cp /data/local/tmp/x.dbf files/`.
+No ODBC on Android (SQLite is there). At the first start ABro asks for "All files access"
+(`-storage`): then the file dialog opens tables in Download (and the rest of the shared
+storage), shown at the top of its folder tree, next to the app's own folder.
 Touch: tap = click, hold = right click, swipe = scroll, two-finger tap = keyboard, Back = Esc.
 
 ## Run
