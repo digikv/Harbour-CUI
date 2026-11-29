@@ -185,6 +185,8 @@ Tested in WSL (Ubuntu 24.04) as root, Harbour in `/opt/harbour-core`.
 
 ### Android (abro.apk)
 
+<p align="center"><img src="../../docs/images/abro-android.png" width="80%" alt="CBro on Android"></p>
+
 CBro as an Android app, drawn by Harbour-GUI (`tools/hbapk.hb` there; Windows commands, the
 same works on Linux). Needs the Android SDK with the NDK, a JDK, Harbour built from source and
 Harbour-GUI next to this repository.

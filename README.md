@@ -16,6 +16,10 @@ all in text mode, on Windows (`gtwvt`) and Linux (`gtxwc`), with Harbour core on
   <img src="docs/images/theme_editor.png" width="49%" alt="The theme editor">
   <img src="docs/images/nebula.png" width="37%" alt="NEBULA RAID, a game in its own 8x8 font">
 </p>
+<p align="center">
+  <img src="docs/images/abro-android.png" width="74%" alt="CBro on Android (abro.apk, drawn by Harbour-GUI)">
+  <br><sub>CBro on Android: abro.apk, drawn by <a href="https://github.com/digikv/Harbour-GUI">Harbour-GUI</a></sub>
+</p>
 
 ## Highlights
 
