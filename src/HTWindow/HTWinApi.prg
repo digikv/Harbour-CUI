@@ -8,6 +8,7 @@
 
 #include "hbgtinfo.ch"
 #include "inkey.ch"
+#include "setcurs.ch"
 
 #define _HT_BOX_SINGLE  e"\xDA\xC4\xBF\xB3\xD9\xC4\xC0\xB3"
 
@@ -621,6 +622,7 @@ FUNCTION ht_winDrag( nId, nGrabAbsRow, nGrabAbsCol )
     LOCAL nKey
     LOCAL aArea
     LOCAL lShadow
+    LOCAL nCursor
 
     hWin := ht_winGet( nId )
     IF hWin == NIL .OR. nId == 0
@@ -662,6 +664,8 @@ FUNCTION ht_winDrag( nId, nGrabAbsRow, nGrabAbsCol )
     ENDIF
     hWin[ "layerImage" ] := cImage
     hWin[ "dragging" ] := .T.
+    /* no blinking text cursor over the moving window; back on release */
+    nCursor := SetCursor( SC_NONE )
 
     DO WHILE MLeftDown()
         nKey := Inkey( 0.01 )
@@ -715,6 +719,7 @@ FUNCTION ht_winDrag( nId, nGrabAbsRow, nGrabAbsCol )
     hWin[ "winImage" ] := cImage
     hWin[ "moveImage" ] := NIL
     ht_SyncViewport()
+    SetCursor( nCursor )
 
 RETURN { hWin[ "left" ], hWin[ "top" ] }
 
@@ -736,6 +741,7 @@ FUNCTION ht_winResize( nId, nMinW, nMinH, bPaint )
     LOCAL nOldBottom, nOldRight
     LOCAL nRow, nW
     LOCAL cWin, cTitle
+    LOCAL nCursor
 
     IF nMinW == NIL
         nMinW := 20
@@ -777,6 +783,8 @@ FUNCTION ht_winResize( nId, nMinW, nMinH, bPaint )
     hWin[ "winImage" ]   := NIL
     hWin[ "layerImage" ] := NIL
     hWin[ "dragging" ]   := .T.
+    /* no blinking text cursor while resizing; back on release */
+    nCursor := SetCursor( SC_NONE )
 
     cWin   := "0/9"
     cTitle := "0/11"
@@ -821,6 +829,7 @@ FUNCTION ht_winResize( nId, nMinW, nMinH, bPaint )
             /* live content: owner repaints chrome + children at the new size */
             Eval( bPaint, nLeft, nTop, nNewRight - nLeft + 1, nNewBottom - nTop + 1 )
             HT_SETVIEWPORT( 0, 0, -1, 0 )
+            SetCursor( SC_NONE )   /* the repaint may have turned it on */
         ELSE
             /* lightweight preview frame (absolute coords; viewport off) */
             HT_SETVIEWPORT( 0, 0, -1, 0 )
@@ -846,6 +855,7 @@ FUNCTION ht_winResize( nId, nMinW, nMinH, bPaint )
         ht_winPaintShadow( hWin )
     ENDIF
     ht_SyncViewport()
+    SetCursor( nCursor )
 
 RETURN { hWin[ "left" ], hWin[ "top" ], ;
          hWin[ "right" ] - hWin[ "left" ] + 1, ;
