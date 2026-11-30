@@ -7,6 +7,8 @@
 #   debugger and Alt-D opened it
 {HBTUI_DEBUG}-b
 -w3 -es2 -gc3
+# MSVC: strcpy()/wcscpy() are used with sized buffers
+{allmsvc}-cflag=-D_CRT_SECURE_NO_WARNINGS
 -hblib
 -inc
 -olib/${hb_plat}/${hb_comp}/hbtui

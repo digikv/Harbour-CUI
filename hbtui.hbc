@@ -7,6 +7,9 @@ prgflags=-w3 -es2
 
 incpaths=include
 libpaths=lib/${hb_plat}/${hb_comp}
+# Linux 32-bit: hbmk2 does not tell x86 from x86_64 for gcc; the linker skips
+# the library of the other bitness
+{linux}libpaths=lib/linux/gcc-x86
 libs=hbtui
 
 {unix&!android}gt=gtxwc
