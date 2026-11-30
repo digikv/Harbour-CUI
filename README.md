@@ -18,7 +18,7 @@ all in text mode, on Windows (`gtwvt`) and Linux (`gtxwc`), with Harbour core on
 </p>
 <p align="center">
   <img src="docs/images/abro-android.png" width="74%" alt="CBro on Android (abro.apk, drawn by Harbour-GUI)">
-  <br><sub>CBro on Android: abro.apk, drawn by <a href="https://github.com/digikv/Harbour-GUI">Harbour-GUI</a></sub>
+  <br><sub>CBro on Android: <a href="https://github.com/digikv/Harbour-CUI/releases/tag/abro-1.1.3">abro.apk</a>, drawn by <a href="https://github.com/digikv/Harbour-GUI">Harbour-GUI</a></sub>
 </p>
 
 ## Highlights
@@ -39,6 +39,7 @@ The full description: [docs/FEATURES.md](docs/FEATURES.md).
 | Tool | What it is | Download |
 |------|------------|----------|
 | [CBro](samples/cbro/README.md) | xBase database browser, a successor to BroPlus: DBF, LetoDB/LetoDBf, SQL, Excel, scripts | [cbro-1.1.3](https://github.com/digikv/Harbour-CUI/releases/tag/cbro-1.1.3) |
+| [ABro](samples/cbro/README.md#android-abroapk) | CBro for Android (arm64, Android 7+), drawn by Harbour-GUI: DBF, LetoDB/LetoDBf, SQLite, tables in Download | [abro-1.1.3](https://github.com/digikv/Harbour-CUI/releases/tag/abro-1.1.3) |
 | [CEdit](samples/cedit/README.md) | text editor with the keys of HbEdit: tabs, find / replace, syntax highlighting, 35 codepages | [cedit-1.0.4](https://github.com/digikv/Harbour-CUI/releases/tag/cedit-1.0.4) |
 | [CNC](samples/cnc/README.md) | two-panel file manager like Norton Commander: FTP, network drives, the editor of CEdit, hex view | [cnc-1.0.4](https://github.com/digikv/Harbour-CUI/releases/tag/cnc-1.0.4) |
 | [CuiBuilder](samples/cuibuilder/README.md) | builds Harbour programs like HwBuilder; dialog and report designers, Git | [cuibuilder-1.0.3](https://github.com/digikv/Harbour-CUI/releases/tag/cuibuilder-1.0.3) |
