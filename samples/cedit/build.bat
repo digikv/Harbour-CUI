@@ -2,8 +2,11 @@
 rem CEdit build (Windows) - README.md, "Building CEdit, step by step"
 rem   build          the Harbour-CUI library (when it is not built yet), then CEdit
 rem   build all      the library again, then CEdit
-rem HBMK2  hbmk2.exe to use (default: D:\tools\harbour-core\bin\win\mingw\hbmk2.exe)
+rem HBMK2  hbmk2.exe to use (default: D:\tools\harbour-core\bin\win\mingw\hbmk2.exe, else the PATH)
 setlocal
+if not defined HBMK2 if exist D:\tools\harbour-core\bin\win\mingw\hbmk2.exe set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
+rem else hbmk2 in the PATH
+if not defined HBMK2 for /f "delims=" %%i in ('where hbmk2.exe 2^>nul') do if not defined HBMK2 set "HBMK2=%%i"
 if not defined HBMK2 set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
 if not exist "%HBMK2%" (
    echo Harbour was not found: %HBMK2%

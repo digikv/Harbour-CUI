@@ -9,7 +9,7 @@
 # a build-gui.sh of their own (gbro gnc gdit guibuilder).
 #
 # HBMK2  hbmk2 to use (default: hbmk2 in the PATH, else /opt/harbour-core/bin/linux/gcc/hbmk2)
-# HBGUI  the Harbour-GUI folder (default: ../../Harbour-GUI, next to Harbour-CUI)
+# HBGUI  the Harbour-GUI folder (default: ../../Harbour-GUI or Harbour-GUI-main, next to Harbour-CUI)
 cd "$(dirname "$0")" || exit 1
 
 if [ -z "$HBMK2" ]; then
@@ -25,6 +25,8 @@ if ! command -v "$HBMK2" >/dev/null 2>&1; then
     exit 1
 fi
 [ -n "$HBGUI" ] || HBGUI="$(cd .. && pwd)/../Harbour-GUI"
+# GitHub's zip unpacks as Harbour-GUI-main
+[ -f "$HBGUI/hbimgui.hbc" ] || [ ! -f "$HBGUI-main/hbimgui.hbc" ] || HBGUI="$HBGUI-main"
 if [ ! -f "$HBGUI/hbimgui.hbc" ]; then
     echo "Harbour-GUI was not found: $HBGUI"
     echo "git clone https://github.com/digikv/Harbour-GUI next to the Harbour-CUI folder,"

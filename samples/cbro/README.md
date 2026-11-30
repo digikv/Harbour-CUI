@@ -108,24 +108,22 @@ Build switches (hbmk2 `-env:`):
 1. Harbour in `D:\tools\harbour-core` (32-bit MinGW, `bin\win\mingw\hbmk2.exe`); the MinGW
    compiler (`C:\msys64\mingw32\bin`) in the PATH. The contribs CBro needs are part of the Harbour
    build.
-2. Harbour-CUI library, in the repository root (here `D:\projekti\Harbour-CUI`, with the XLSX class
-   next to it in `D:\projekti\xlsx`):
+2. Harbour-CUI library, in the repository root; the XLSX class in `xlsx` next to the
+   repository (`Harbour-CUI` and `xlsx` in one folder):
 
    ```
-   D:\tools\harbour-core\bin\win\mingw\hbmk2.exe hbtui.hbp
+   hbmk2 hbtui.hbp
    ```
 
-3. LETO client libraries (once; from the LetoDBf sources in `D:\letodbf`, LetoDB in `C:\letodb`),
-   written into CBro's `lib` folder - the source folders are not changed:
+3. LETO client libraries (once), written into CBro's `lib` folder - the LetoDBf / LetoDB source
+   folders (`<letodbf>`, `<letodb>`: where you keep them) are not changed. In `samples\cbro`:
 
    ```
-   cd /d D:\letodbf
-   mkdir D:\projekti\Harbour-CUI\samples\cbro\lib\win\letodbf\.hbmk
-   D:\tools\harbour-core\bin\win\mingw\hbmk2.exe rddleto.hbp -oD:/projekti/Harbour-CUI/samples/cbro/lib/win/letodbf/rddleto -workdir=D:/projekti/Harbour-CUI/samples/cbro/lib/win/letodbf/.hbmk
+   mkdir lib\win\letodbf\.hbmk
+   hbmk2 <letodbf>\rddleto.hbp -olib/win/letodbf/rddleto -workdir=lib/win/letodbf/.hbmk
 
-   cd /d C:\letodb
-   mkdir D:\projekti\Harbour-CUI\samples\cbro\lib\win\letodb\.hbmk
-   D:\tools\harbour-core\bin\win\mingw\hbmk2.exe rddleto.hbp -oD:/projekti/Harbour-CUI/samples/cbro/lib/win/letodb/rddleto -workdir=D:/projekti/Harbour-CUI/samples/cbro/lib/win/letodb/.hbmk
+   mkdir lib\win\letodb\.hbmk
+   hbmk2 <letodb>\rddleto.hbp -olib/win/letodb/rddleto -workdir=lib/win/letodb/.hbmk
    ```
 
 4. CBro, in `samples\cbro`:
@@ -138,7 +136,7 @@ Build switches (hbmk2 `-env:`):
    build.bat update             git pull of the XLSX class first (git clone when it is missing)
    ```
 
-   `build.bat` calls `D:\tools\harbour-core\bin\win\mingw\hbmk2.exe cbro.hbp` with the switches;
+   `build.bat` calls `hbmk2 cbro.hbp` with the switches (`HBMK2` = another hbmk2);
    the result is `cbro.exe` with the icon (`cbro.rc` / `cbro.ico`).
 
 ### Linux
@@ -204,18 +202,18 @@ Harbour-GUI next to this repository.
 
    ```
    set T=-plat=android -comp=clang -cflag=--target=aarch64-linux-android24 -cflag=-fPIC
-   set L=<harbour>\libndroid\clang
-   set HB_WITH_SQLITE3=<harbour>\contribrd\sqlite3
-   set HB_WITH_MINIZIP=<harbour>\contrib\hbmziprd\minizip
-   set HB_WITH_ZLIB=<harbour>\srcrd\zlib
-   hbmk2 hbmziprd\minizip\minizip.hbp %T% -o%L%\minizip
+   set L=<harbour>\lib\android\clang
+   set HB_WITH_SQLITE3=<harbour>\contrib\3rd\sqlite3
+   set HB_WITH_MINIZIP=<harbour>\contrib\hbmzip\3rd\minizip
+   set HB_WITH_ZLIB=<harbour>\src\3rd\zlib
+   hbmk2 hbmzip\3rd\minizip\minizip.hbp %T% -o%L%\minizip
    hbmk2 hbmzip\hbmzip.hbp %T% -o%L%\hbmzip
    hbmk2 3rd\sqlite3\sqlite3.hbp %T% -o%L%\sqlite3
    hbmk2 sddsqlt3\sddsqlt3.hbp %T% -o%L%\sddsqlt3
    ```
 
    (the NDK's `bin` and a copy of its `llvm-ar.exe` named `ar.exe` on the PATH)
-3. LetoDBf's client: `hbmk2 rddleto.hbp %T% -o<this folder>\libndroid\letodbfddleto`
+3. LetoDBf's client: `hbmk2 rddleto.hbp %T% -o<this folder>\lib\android\letodbf\rddleto`
 4. The app:
 
    ```

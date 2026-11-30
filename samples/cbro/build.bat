@@ -11,8 +11,11 @@ rem The XLSX class (https://github.com/digikv/xlsx) is taken from ..\..\..\xlsx,
 rem the Harbour-CUI folder. When it is not there, it is cloned with git; without git
 rem CBro is built without Excel (.xlsx).
 rem
-rem HBMK2        hbmk2 to use (default: the newest Harbour, D:\tools\harbour-core)
+rem HBMK2        hbmk2 to use (default: the newest Harbour, D:\tools\harbour-core, else the PATH)
 rem CBRO_XLSXDIR folder of XLSXClass.prg (default: ..\..\..\xlsx)
+if not defined HBMK2 if exist D:\tools\harbour-core\bin\win\mingw\hbmk2.exe set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
+rem else hbmk2 in the PATH
+if not defined HBMK2 for /f "delims=" %%i in ('where hbmk2.exe 2^>nul') do if not defined HBMK2 set "HBMK2=%%i"
 if not defined HBMK2 set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
 set OPT=
 if /i "%1"=="update" (

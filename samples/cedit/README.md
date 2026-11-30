@@ -186,7 +186,7 @@ Another folder than `D:\tools\harbour-core` works too: then set `HBMK2` before s
 **Step 3 - CEdit.** In **cmd**, in the `samples\cedit` folder of Harbour-CUI:
 
 ```
-cd /d D:\projekti\Harbour-CUI\samples\cedit
+cd Harbour-CUI\samples\cedit
 build
 ```
 

@@ -134,8 +134,9 @@ cd samples/cbro && hbmk2 cbro.hbp && ./cbro
 ### The same programs as GUI programs (Windows, Linux)
 
 [Harbour-GUI](https://github.com/digikv/Harbour-GUI) draws Harbour-CUI programs, unchanged, as
-GPU windows (SDL3 + Dear ImGui) in a Windows 11 look. With it next to the Harbour-CUI folder
-(`D:\projekti\Harbour-CUI` and `D:\projekti\Harbour-GUI`), `build-gui.bat` builds them, from a
+GPU windows (SDL3 + Dear ImGui) in a Windows 11 look. With Harbour-GUI next to Harbour-CUI
+(`Harbour-CUI` and `Harbour-GUI` in one folder, any name, any drive; the GitHub zips'
+`Harbour-CUI-main` / `Harbour-GUI-main` work as they are), `build-gui.bat` builds them, from a
 plain `cmd` window:
 
 ```bat
@@ -153,8 +154,8 @@ cd samples\cuibuilder && build-gui
 ```
 
 The text mode programs stay as they are (the GUI objects go to `.hbmk\gui`). The `.bat` files
-find gcc on the PATH or in `C:\msys64\mingw32` and build the Harbour-CUI library when it is
-missing; `HBMK2` and `HBGUI` (the Harbour-GUI folder) point elsewhere. `samples\cbro\build-gui`
+find hbmk2 and gcc on the PATH (gcc also in `C:\msys64\mingw32`) and build the Harbour-CUI
+library when it is missing; `HBMK2` and `HBGUI` (the Harbour-GUI folder) point elsewhere. `samples\cbro\build-gui`
 takes the options of its `build.bat` (`letodb`, `commercial`, `update`). The same with hbmk2
 alone: add `..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -o<name>` to the usual command.
 

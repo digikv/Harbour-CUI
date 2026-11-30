@@ -8,13 +8,19 @@ rem   build-gui update ...   first update the XLSX and DOCX classes (git pull)
 rem The result is gbro.exe next to cbro.exe; the objects go to .hbmk\gui (apart from
 rem the text mode build's).
 rem
-rem HBMK2        hbmk2 to use (default: the newest Harbour, D:\tools\harbour-core)
-rem HBGUI        the Harbour-GUI folder (default: ..\..\..\Harbour-GUI, next to Harbour-CUI)
+rem HBMK2        hbmk2 to use (default: the newest Harbour, D:\tools\harbour-core, else the PATH)
+rem HBGUI        the Harbour-GUI folder (default: ..\..\..\Harbour-GUI or Harbour-GUI-main, next to Harbour-CUI)
 rem CBRO_XLSXDIR folder of XLSXClass.prg (default: ..\..\..\xlsx)
 setlocal
 cd /d "%~dp0"
+if not defined HBMK2 if exist D:\tools\harbour-core\bin\win\mingw\hbmk2.exe set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
+rem else hbmk2 in the PATH
+if not defined HBMK2 for /f "delims=" %%i in ('where hbmk2.exe 2^>nul') do if not defined HBMK2 set "HBMK2=%%i"
 if not defined HBMK2 set HBMK2=D:\tools\harbour-core\bin\win\mingw\hbmk2.exe
-if not defined HBGUI set HBGUI=..\..\..\Harbour-GUI
+if not defined HBGUI if exist "..\..\..\Harbour-GUI\hbimgui.hbc" set "HBGUI=..\..\..\Harbour-GUI"
+rem GitHub's zip unpacks as Harbour-GUI-main
+if not defined HBGUI if exist "..\..\..\Harbour-GUI-main\hbimgui.hbc" set "HBGUI=..\..\..\Harbour-GUI-main"
+if not defined HBGUI set "HBGUI=..\..\..\Harbour-GUI"
 if not exist "%HBMK2%" (
    echo Harbour was not found: %HBMK2%
    echo Tell where it is:   set HBMK2=C:\harbour\bin\win\mingw\hbmk2.exe
@@ -23,7 +29,7 @@ if not exist "%HBMK2%" (
 if not exist "%HBGUI%\hbimgui.hbc" (
    echo Harbour-GUI was not found: %HBGUI%
    echo git clone https://github.com/digikv/Harbour-GUI next to the Harbour-CUI folder,
-   echo or tell where it is:   set HBGUI=D:\projekti\Harbour-GUI
+   echo or tell where it is:   set HBGUI=X:\your\folder\Harbour-GUI
    exit /b 1
 )
 
