@@ -418,26 +418,52 @@ METHOD refresh() CLASS CNCPanel
 
 RETURN NIL
 
-/* quick search: the cursor on the first name that starts with cText */
+/* quick search: the cursor on the first name that starts with cText; the same
+   letter typed again goes on to the next name that starts with it, after the
+   last one back to the top (as Norton / Total Commander; GHExplorer, #8) */
 METHOD quickSearch( cText ) CLASS CNCPanel
 
-    LOCAL n
+    LOCAL n, c, lNext := .F.
+
+    IF ! Empty( cText ) .AND. ! Empty( ::cQuick )
+        c := Lower( Left( cText, 1 ) )
+        IF Lower( ::cQuick ) == c .AND. ( Lower( cText ) == c .OR. Lower( cText ) == c + c )
+            cText := c
+            lNext := .T.
+        ENDIF
+    ENDIF
 
     ::cQuick := cText
-    IF ! Empty( cText ) .AND. ::isTree()
-        IF ( n := AScan( ::aTree, {| r | Lower( Left( r[ 1 ][ T_NAME ], Len( cText ) ) ) == Lower( cText ) } ) ) > 0
-            ::treeGo( n )
-        ENDIF
-    ELSEIF ! Empty( cText )
-        n := AScan( ::aFiles, {| a | Lower( Left( a[ F_NAME ], Len( cText ) ) ) == Lower( cText ) } )
+    IF ! Empty( cText )
+        n := cnc_QuickFind( IIF( ::isTree(), ::aTree, ::aFiles ), ::isTree(), Lower( cText ), IIF( lNext, ::nCur + 1, 1 ) )
         IF n > 0
-            ::nCur := n
-            ::ensureVisible()
+            IF ::isTree()
+                ::treeGo( n )
+            ELSE
+                ::nCur := n
+                ::ensureVisible()
+            ENDIF
         ENDIF
     ENDIF
     ::refresh()
 
 RETURN NIL
+
+/* the first row from nStart on (round to the top) whose name starts with cText
+   (lower case); 0: none */
+STATIC FUNCTION cnc_QuickFind( aList, lTree, cText, nStart )
+
+    LOCAL nLen := Len( aList ), i, n, cName
+
+    FOR i := 0 TO nLen - 1
+        n := ( nStart - 1 + i ) % nLen + 1
+        cName := IIF( lTree, aList[ n ][ 1 ][ T_NAME ], aList[ n ][ F_NAME ] )
+        IF Lower( Left( cName, Len( cText ) ) ) == cText
+            RETURN n
+        ENDIF
+    NEXT
+
+RETURN 0
 
 METHOD PROCEDURE focusInEvent( eventFocus ) CLASS CNCPanel
     ::super:focusInEvent( eventFocus )
