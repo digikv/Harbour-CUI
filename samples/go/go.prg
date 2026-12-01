@@ -1,0 +1,773 @@
+/** @file go.prg
+ * Go (weiqi, baduk) against the computer, in text mode: 9x9, 13x13 and 19x19
+ * boards, Chinese rules (area scoring), komi 7.5, ko, positional superko.
+ *
+ * The engine (gocore.c) is a Monte Carlo tree search with RAVE: it plays
+ * thousands of quick games to the end from the position and chooses the
+ * move that wins most often. It thinks in steps of a tenth of a second
+ * (HTEventLoop():schedule), so the window stays alive and shows its estimate.
+ *
+ * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [game.sgf]
+ * Mouse:  click on an intersection plays there
+ * Keys:   arrows move the cursor, Enter / Space play, P pass, U undo
+ *         (your move and the computer's), H hint, R resign,
+ *         F2 new game, F3 save SGF, F4 load SGF, Esc quit
+ * Learning: after every finished game the computer counts its opening
+ *         moves (and yours) as won or lost in go.book next to go.exe, and
+ *         plays the next openings with that knowledge.
+ * Game end: after two passes the dead stones are marked by the engine; a
+ *         click on a group marks / unmarks it, Enter counts.
+ *
+ * The engine is the hbgo library (github.com/digikv/hbgo), cloned next to
+ * Harbour-CUI and built there (hbmk2 hbgo.hbp).
+ *
+ * Build:  hbmk2 go.hbp            (text mode)
+ *         hbmk2 go.hbp ..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -ogo_gui
+ */
+
+#include "hbtui.ch"
+#include "inkey.ch"
+
+#define LETTERS     "ABCDEFGHJKLMNOPQRST"    /* Go coordinates: no I (the board edge) */
+
+STATIC s_hGame, s_nSize := 9, s_nHuman := 1, s_nLevel := 2, s_nKomi := 7.5
+STATIC s_oMain, s_oBoard, s_oInfo, s_oStatus
+STATIC s_lThinking := .F., s_nThinkEnd, s_aThink, s_lHint := .F.
+STATIC s_aHint                                   /* { x, y } shown on the board */
+STATIC s_lScoring := .F., s_cDead, s_aOwner
+STATIC s_lOver := .F., s_cResult := ""
+STATIC s_cFile := ""
+
+PROCEDURE Main( ... )
+
+    LOCAL app, oMenuBar, oMenu, oAct, nRows, nCols, cArg, cSgf := ""
+
+    /* go [-white] [-9|-13|-19] [-easy|-hard] [game.sgf] */
+    FOR EACH cArg IN hb_AParams()
+        DO CASE
+        CASE Lower( cArg ) == "-white"
+            s_nHuman := 2
+        CASE cArg == "-9" .OR. cArg == "-13" .OR. cArg == "-19"
+            s_nSize := Val( SubStr( cArg, 2 ) )
+        CASE Lower( cArg ) == "-easy"
+            s_nLevel := 1
+        CASE Lower( cArg ) == "-hard"
+            s_nLevel := 3
+        OTHERWISE
+            cSgf := cArg
+        ENDCASE
+    NEXT
+
+    app := HTApplication():new()
+    ht_cuiSetupDisplay( app:rows(), app:cols() )
+    nRows := ht_ScreenMaxRow() + 1
+    nCols := ht_ScreenMaxCol() + 1
+    GO_SEED( hb_MilliSeconds() )
+
+    s_oMain := HTMainWindow():new()
+    s_oMain:setWindowTitle( "Go" )
+
+    oMenuBar := HTMenuBar():new( s_oMain )
+    oMenu := oMenuBar:addMenu( "&Game" )
+    oAct := oMenu:addAction( "&New game      F2" )
+    oAct:onTriggered := {|| NewGameDialog() }
+    oAct := oMenu:addAction( "&Pass           P" )
+    oAct:onTriggered := {|| HumanMove( 0, 0 ) }
+    oAct := oMenu:addAction( "&Undo           U" )
+    oAct:onTriggered := {|| Undo() }
+    oAct := oMenu:addAction( "&Hint           H" )
+    oAct:onTriggered := {|| Hint() }
+    oAct := oMenu:addAction( "&Resign         R" )
+    oAct:onTriggered := {|| Resign() }
+    oMenu:addSeparator()
+    oAct := oMenu:addAction( "&Save SGF      F3" )
+    oAct:onTriggered := {|| SaveSgf() }
+    oAct := oMenu:addAction( "&Load SGF      F4" )
+    oAct:onTriggered := {|| LoadSgf() }
+    oMenu:addSeparator()
+    oAct := oMenu:addAction( "&Quit         Esc" )
+    oAct:onTriggered := {|| Quit() }
+    oMenu := oMenuBar:addMenu( "&Help" )
+    oAct := oMenu:addAction( "&Rules and keys" )
+    oAct:onTriggered := {|| HelpRules() }
+
+    s_oBoard := HTGoBoard():new( s_oMain )
+    s_oBoard:move( 1, 1 )
+
+    s_oInfo := HTGoInfo():new( s_oMain )
+
+    s_oStatus := HTStatusBar():new( s_oMain )
+    s_oStatus:move( 0, nRows - 3 )
+    s_oStatus:resize( nCols, 1 )
+    s_oStatus:addSection( "" )
+    s_oStatus:addSection( "Click / Enter play  P pass  U undo  H hint  R resign  F2 new  F3/F4 SGF  Esc quit" )
+
+    s_oMain:onKey( K_F2, {|| NewGameDialog() } )
+    s_oMain:onKey( K_F3, {|| SaveSgf() } )
+    s_oMain:onKey( K_F4, {|| LoadSgf() } )
+    s_oMain:onKey( K_ESC, {|| Quit() } )
+
+    /* what the computer learned from earlier games */
+    GO_BOOKLOAD( BookFile() )
+    NewGame()
+    IF ! Empty( cSgf )
+        LoadSgf( cSgf )
+    ENDIF
+    s_oMain:show()
+    s_oBoard:setFocus()
+    app:exec()
+
+RETURN
+
+/*----------------------------------------------------------- the game */
+
+STATIC PROCEDURE NewGame()
+
+    s_hGame := GO_NEW( s_nSize, s_nKomi )
+    s_lThinking := .F.
+    s_lScoring := .F.
+    s_lOver := .F.
+    s_cResult := ""
+    s_aHint := NIL
+    s_aThink := NIL
+    s_oBoard:fitSize()
+    s_oInfo:move( s_oBoard:x + s_oBoard:width + 3, 2 )
+    s_oInfo:resize( Max( 30, ht_ScreenMaxCol() - s_oInfo:x - 1 ), 20 )
+    s_oBoard:FcurX := Int( ( s_nSize + 1 ) / 2 )
+    s_oBoard:FcurY := Int( ( s_nSize + 1 ) / 2 )
+    Refresh()
+    ComputerTurn()
+
+RETURN
+
+STATIC PROCEDURE NewGameDialog()
+
+    LOCAL n
+
+    IF ( n := HTMessageBox():choose( "New game", "Board size", { "&9 x 9", "1&3 x 13", "1&9 x 19" }, HT_MSG_QUESTION, ;
+                                     AScan( { 9, 13, 19 }, s_nSize ) ) ) < 1
+        RETURN
+    ENDIF
+    s_nSize := { 9, 13, 19 }[ n ]
+    IF ( n := HTMessageBox():choose( "New game", "You play", { "&Black (first)", "&White" }, HT_MSG_QUESTION, s_nHuman ) ) < 1
+        RETURN
+    ENDIF
+    s_nHuman := n
+    IF ( n := HTMessageBox():choose( "New game", "Computer: time a move", ;
+                                     { "&Easy 1 s", "&Normal 3 s", "&Hard 10 s" }, HT_MSG_QUESTION, s_nLevel ) ) < 1
+        RETURN
+    ENDIF
+    s_nLevel := n
+    NewGame()
+
+RETURN
+
+STATIC FUNCTION ThinkMillis()
+RETURN { 1000, 3000, 10000 }[ s_nLevel ]
+
+STATIC FUNCTION ToMove()
+RETURN GO_INFO( s_hGame )[ 3 ]
+
+STATIC PROCEDURE HumanMove( x, y )
+
+    IF s_lThinking .OR. s_lOver .OR. s_lScoring .OR. ToMove() != s_nHuman
+        RETURN
+    ENDIF
+    IF ! GO_PLAY( s_hGame, x, y )
+        HTToast():show( "Not a legal move (occupied, suicide or ko)", 1500, HT_CLR_TOAST_WARNING )
+        RETURN
+    ENDIF
+    s_aHint := NIL
+    AfterMove()
+
+RETURN
+
+/* the game goes on: two passes end it, else the computer may be next */
+STATIC PROCEDURE AfterMove()
+
+    Refresh()
+    IF GO_INFO( s_hGame )[ 9 ] >= 2
+        StartScoring()
+    ELSE
+        ComputerTurn()
+    ENDIF
+
+RETURN
+
+STATIC PROCEDURE ComputerTurn()
+
+    IF s_lOver .OR. s_lScoring .OR. ToMove() == s_nHuman
+        RETURN
+    ENDIF
+    s_lThinking := .T.
+    s_lHint := .F.
+    s_nThinkEnd := hb_MilliSeconds() + ThinkMillis()
+    s_aThink := NIL
+    Refresh()
+    HTEventLoop():schedule( {|| ThinkStep() }, 30 )
+
+RETURN
+
+/* a tenth of a second of search, then the window again */
+STATIC PROCEDURE ThinkStep()
+
+    LOCAL a, nOppPass
+
+    IF ! s_lThinking
+        RETURN
+    ENDIF
+    s_aThink := GO_THINK( s_hGame, 120, s_aThink == NIL )
+    IF hb_MilliSeconds() < s_nThinkEnd
+        Refresh()
+        HTEventLoop():schedule( {|| ThinkStep() }, 1 )
+        RETURN
+    ENDIF
+    s_lThinking := .F.
+    a := s_aThink
+    IF s_lHint
+        s_aHint := { a[ 2 ], a[ 3 ] }
+        s_lHint := .F.
+        Refresh()
+        RETURN
+    ENDIF
+    /* hopeless: resign (not in the first moves) */
+    IF a[ 4 ] < 0.06 .AND. GO_INFO( s_hGame )[ 4 ] > s_nSize * 2
+        s_lOver := .T.
+        s_cResult := IIF( s_nHuman == 1, "B", "W" ) + "+Resign"
+        LearnGame()
+        Refresh()
+        HTMessageBox():information( "Go", "The computer resigns. You win!" )
+        RETURN
+    ENDIF
+    /* the opponent passed and the computer is ahead: pass too */
+    nOppPass := GO_INFO( s_hGame )[ 9 ]
+    IF nOppPass >= 1 .AND. ScoreFor( ToMove() ) > 0
+        GO_PLAY( s_hGame, 0, 0 )
+    ELSEIF ! GO_PLAY( s_hGame, a[ 2 ], a[ 3 ] )
+        GO_PLAY( s_hGame, 0, 0 )
+    ENDIF
+    AfterMove()
+
+RETURN
+
+/* the estimated area score from nColor's side, dead stones removed */
+STATIC FUNCTION ScoreFor( nColor )
+
+    LOCAL n := GO_SCORE( s_hGame, GO_DEADSTONES( s_hGame, 400 ) )
+
+RETURN IIF( nColor == 1, n, -n )
+
+
+STATIC PROCEDURE Undo()
+
+    IF s_lThinking .OR. GO_INFO( s_hGame )[ 4 ] == 0
+        RETURN
+    ENDIF
+    s_lScoring := .F.
+    s_lOver := .F.
+    s_aHint := NIL
+    GO_UNDO( s_hGame )
+    /* back to the human's turn */
+    IF ToMove() != s_nHuman .AND. GO_INFO( s_hGame )[ 4 ] > 0
+        GO_UNDO( s_hGame )
+    ENDIF
+    Refresh()
+    ComputerTurn()
+
+RETURN
+
+STATIC PROCEDURE Hint()
+
+    IF s_lThinking .OR. s_lOver .OR. s_lScoring .OR. ToMove() != s_nHuman
+        RETURN
+    ENDIF
+    s_lThinking := .T.
+    s_lHint := .T.
+    s_nThinkEnd := hb_MilliSeconds() + 2000
+    s_aThink := NIL
+    Refresh()
+    HTEventLoop():schedule( {|| ThinkStep() }, 30 )
+
+RETURN
+
+STATIC PROCEDURE Resign()
+
+    IF s_lOver .OR. s_lThinking
+        RETURN
+    ENDIF
+    IF HTMessageBox():question( "Go", "Resign this game?" )
+        s_lOver := .T.
+        s_lScoring := .F.
+        s_cResult := IIF( s_nHuman == 1, "W", "B" ) + "+Resign"
+        LearnGame()
+        Refresh()
+    ENDIF
+
+RETURN
+
+/*----------------------------------------------------------- scoring */
+
+STATIC PROCEDURE StartScoring()
+
+    s_lScoring := .T.
+    s_aOwner := GO_OWNER( s_hGame, 1000 )
+    s_cDead := GO_DEADSTONES( s_hGame, 1000 )
+    Refresh()
+    HTToast():show( "Game over. Click a group to mark it dead / alive, Enter to count", 4000, HT_CLR_TOAST_INFO )
+
+RETURN
+
+/* a click on a stone: its whole group (same color, connected) dead / alive */
+STATIC PROCEDURE ToggleDead( x, y )
+
+    LOCAL cBoard := GO_BOARD( s_hGame ), n := s_nSize, cColor, aStack, i, p, q, d, cMark, lSeen := {=>}
+
+    p := ( y - 1 ) * n + x
+    cColor := SubStr( cBoard, p, 1 )
+    IF cColor == "."
+        RETURN
+    ENDIF
+    cMark := IIF( SubStr( s_cDead, p, 1 ) == "x", ".", "x" )
+    aStack := { p }
+    lSeen[ p ] := .T.
+    DO WHILE Len( aStack ) > 0
+        p := ATail( aStack )
+        ASize( aStack, Len( aStack ) - 1 )
+        s_cDead := Stuff( s_cDead, p, 1, cMark )
+        FOR EACH d IN { -n, n, -1, 1 }
+            q := p + d
+            IF q < 1 .OR. q > n * n .OR. ( Abs( d ) == 1 .AND. Int( ( q - 1 ) / n ) != Int( ( p - 1 ) / n ) )
+                LOOP
+            ENDIF
+            /* the group through empty points too: stones of one color in
+               one area die together */
+            IF ! hb_HHasKey( lSeen, q ) .AND. ( SubStr( cBoard, q, 1 ) == cColor .OR. ;
+               ( SubStr( cBoard, q, 1 ) == "." .AND. NearColor( cBoard, q, cColor ) ) )
+                lSeen[ q ] := .T.
+                AAdd( aStack, q )
+            ENDIF
+        NEXT
+    ENDDO
+    /* only stones are marked */
+    FOR i := 1 TO n * n
+        IF SubStr( cBoard, i, 1 ) == "."
+            s_cDead := Stuff( s_cDead, i, 1, "." )
+        ENDIF
+    NEXT
+    Refresh()
+
+RETURN
+
+/* an empty point next to a stone of cColor and to none of the other color */
+STATIC FUNCTION NearColor( cBoard, p, cColor )
+
+    LOCAL n := s_nSize, d, q, c, lOwn := .F.
+
+    FOR EACH d IN { -n, n, -1, 1 }
+        q := p + d
+        IF q < 1 .OR. q > n * n .OR. ( Abs( d ) == 1 .AND. Int( ( q - 1 ) / n ) != Int( ( p - 1 ) / n ) )
+            LOOP
+        ENDIF
+        c := SubStr( cBoard, q, 1 )
+        IF c == cColor
+            lOwn := .T.
+        ELSEIF c != "."
+            RETURN .F.
+        ENDIF
+    NEXT
+
+RETURN lOwn
+
+STATIC PROCEDURE FinishScoring()
+
+    LOCAL n := GO_SCORE( s_hGame, s_cDead ), cWho
+
+    s_lScoring := .F.
+    s_lOver := .T.
+    s_cResult := GO_RESULT( s_hGame, s_cDead )
+    LearnGame()
+    Refresh()
+    cWho := IIF( ( n > 0 ) == ( s_nHuman == 1 ), "You win", "The computer wins" )
+    HTMessageBox():information( "Go", cWho + ": " + s_cResult + hb_eol() + ;
+                                "(area: stones + territory, komi " + hb_ntos( s_nKomi ) + ")" )
+
+RETURN
+
+/* the computer learns from the finished game: the opening moves of the
+   winner count as good, those of the loser as bad (hbgo book) */
+STATIC PROCEDURE LearnGame()
+
+    IF GO_INFO( s_hGame )[ 4 ] >= 4 .AND. Len( s_cResult ) > 2
+        GO_BOOKADD( s_hGame, IIF( Left( s_cResult, 1 ) == "B", 1, 2 ) )
+        GO_BOOKSAVE( BookFile() )
+    ENDIF
+
+RETURN
+
+STATIC FUNCTION BookFile()
+RETURN hb_DirBase() + "go.book"
+
+/*----------------------------------------------------------- SGF */
+
+STATIC PROCEDURE SaveSgf()
+
+    LOCAL cFile := IIF( Empty( s_cFile ), "game" + DToS( Date() ) + ".sgf", s_cFile )
+    LOCAL hProps := { "RU" => "Chinese", "DT" => hb_DToC( Date(), "yyyy-mm-dd" ), ;
+                      "PB" => IIF( s_nHuman == 1, "Human", "Computer" ), ;
+                      "PW" => IIF( s_nHuman == 2, "Human", "Computer" ) }
+
+    IF ! Empty( s_cResult )
+        hProps[ "RE" ] := s_cResult
+    ENDIF
+    IF GO_SGFSAVE( s_hGame, cFile, hProps )
+        s_cFile := cFile
+        HTToast():show( "Saved " + cFile, 2000, HT_CLR_TOAST_SUCCESS )
+    ELSE
+        HTMessageBox():error( "Go", "Cannot write " + cFile )
+    ENDIF
+
+RETURN
+
+STATIC PROCEDURE LoadSgf( cFile )
+
+    LOCAL a, h, aInfo
+
+    IF Empty( cFile )
+        cFile := IIF( Empty( s_cFile ), "game.sgf", s_cFile )
+        a := { { "File:", PadR( cFile, 120 ), "@S40" } }
+        IF ! AskText( "Load SGF", a )
+            RETURN
+        ENDIF
+        cFile := AllTrim( a[ 1 ][ 2 ] )
+    ENDIF
+    IF ( h := GO_SGFLOAD( cFile ) ) == NIL
+        HTMessageBox():error( "Go", "Cannot read the game: " + cFile )
+        RETURN
+    ENDIF
+    aInfo := GO_INFO( h )
+    s_hGame := h
+    s_nSize := aInfo[ 1 ]
+    s_nKomi := aInfo[ 2 ]
+    s_cFile := cFile
+    s_lThinking := s_lScoring := s_lOver := .F.
+    s_cResult := ""
+    s_aHint := NIL
+    s_oBoard:fitSize()
+    s_oInfo:move( s_oBoard:x + s_oBoard:width + 3, 2 )
+    /* you play the side to move */
+    s_nHuman := ToMove()
+    Refresh()
+
+RETURN
+
+/* a small dialog with text fields: { { cLabel, cValue, cPicture }, ... } */
+STATIC FUNCTION AskText( cTitle, aAsk )
+
+    LOCAL dlg, oGet, i
+
+    dlg := HTDialog():new( NIL, cTitle )
+    dlg:resize( 60, Len( aAsk ) * 2 + 5 )
+    FOR i := 1 TO Len( aAsk )
+        oGet := HTGet():new( dlg )
+        oGet:setup( GetBlock( aAsk[ i ] ), aAsk[ i ][ 1 ], aAsk[ i ][ 3 ], NIL, NIL, "", NIL, .F., .F., 54 )
+        oGet:labelWidth := 8
+        oGet:move( 2, i * 2 - 1 )
+    NEXT
+    dlg:addButtonBar( "OK", "Cancel" )
+
+RETURN dlg:exec() == HT_DIALOG_ACCEPTED
+
+STATIC FUNCTION GetBlock( aRow )
+RETURN {| x | IIF( x == NIL, aRow[ 2 ], aRow[ 2 ] := x ) }
+
+STATIC PROCEDURE HelpRules()
+
+    HTMessageBox():information( "Go", ;
+        "Black and White place stones in turn on the intersections." + hb_eol() + ;
+        "A group without free neighbours (liberties) is captured." + hb_eol() + ;
+        "Ko: a single stone may not be taken back at once." + hb_eol() + ;
+        "The game ends after two passes. Your area (stones and" + hb_eol() + ;
+        "surrounded points) counts; White gets komi " + hb_ntos( s_nKomi ) + "." + hb_eol() + hb_eol() + ;
+        "Click or Enter: play   P: pass   U: undo   H: hint" + hb_eol() + ;
+        "R: resign   F2: new game   F3 / F4: save / load SGF" )
+
+RETURN
+
+STATIC PROCEDURE Quit()
+
+    s_lThinking := .F.
+    HTApplication():quit()
+
+RETURN
+
+STATIC PROCEDURE Refresh()
+
+    s_oMain:repaintChild( s_oBoard )
+    s_oMain:repaintChild( s_oInfo )
+    s_oStatus:setSection( 1, IIF( s_lThinking, IIF( s_lHint, "Hint ...", "Thinking ..." ), ;
+                              IIF( s_lScoring, "Counting", IIF( s_lOver, s_cResult, "Your move" ) ) ) )
+
+RETURN
+
+STATIC FUNCTION MoveName( x, y )
+RETURN GO_POINTNAME( s_nSize, x, y )
+
+/*----------------------------------------------------------- the board */
+
+CLASS HTGoBoard FROM HTWidget
+
+PUBLIC:
+
+    DATA FcurX INIT 5
+    DATA FcurY INIT 5
+
+    CONSTRUCTOR new( parent )
+
+    METHOD paintEvent( event )
+    METHOD keyEvent( keyEvent )
+    METHOD mouseEvent( eventMouse )
+    METHOD fitSize()
+    METHOD pointAt( nRow, nCol, nX, nY )
+
+ENDCLASS
+
+METHOD new( parent ) CLASS HTGoBoard
+
+    ::super:new( parent )
+    ::setFocusPolicy( HT_FOCUS_STRONG )
+    ::FisVisible := .T.
+
+RETURN self
+
+/* two columns an intersection, coordinates around */
+METHOD PROCEDURE fitSize() CLASS HTGoBoard
+
+    ::Fwidth := s_nSize * 2 + 5
+    ::Fheight := s_nSize + 2
+    ::FcurX := Min( ::FcurX, s_nSize )
+    ::FcurY := Min( ::FcurY, s_nSize )
+
+RETURN
+
+STATIC FUNCTION IsStar( x, y )
+
+    LOCAL n := s_nSize, e := IIF( n < 13, 3, 4 ), a := { e, n + 1 - e }
+
+    IF n % 2 == 1 .AND. x == ( n + 1 ) / 2 .AND. y == ( n + 1 ) / 2
+        RETURN .T.
+    ENDIF
+    IF n >= 19
+        AAdd( a, ( n + 1 ) / 2 )
+    ENDIF
+
+RETURN AScan( a, x ) > 0 .AND. AScan( a, y ) > 0
+
+METHOD PROCEDURE paintEvent( event ) CLASS HTGoBoard
+
+    LOCAL n := s_nSize, cBoard := GO_BOARD( s_hGame ), aInfo := GO_INFO( s_hGame )
+    LOCAL x, y, c, cLine, cColor, cWood := "N/GR", cBg, nOwn, cDead
+    LOCAL cH := ht_glyph( 0x2500, "-" ), cStone := ht_glyph( 0x25CF, "O" ), cDot := ht_glyph( 0x00B7, "." )
+    LOCAL lLast, cFill
+
+    HB_SYMBOL_UNUSED( event )
+
+    /* the coordinates */
+    cLine := "   "
+    FOR x := 1 TO n
+        cLine += SubStr( LETTERS, x, 1 ) + " "
+    NEXT
+    DispOutAt( 0, 0, PadR( cLine, ::Fwidth ), "W/N" )
+    DispOutAt( n + 1, 0, PadR( cLine, ::Fwidth ), "W/N" )
+
+    FOR y := 1 TO n
+        DispOutAt( y, 0, PadL( hb_ntos( n + 1 - y ), 2 ) + " ", "W/N" )
+        DispOutAt( y, 3 + n * 2, " " + hb_ntos( n + 1 - y ) + "  ", "W/N" )
+        FOR x := 1 TO n
+            c := SubStr( cBoard, ( y - 1 ) * n + x, 1 )
+            lLast := aInfo[ 7 ] == x .AND. aInfo[ 8 ] == y
+            cBg := IIF( lLast, "/R", "/GR" )
+            IF ::hasFocus() .AND. x == ::FcurX .AND. y == ::FcurY .AND. ! s_lOver
+                cBg := "/B"
+            ELSEIF s_aHint != NIL .AND. s_aHint[ 1 ] == x .AND. s_aHint[ 2 ] == y
+                cBg := "/G"
+            ENDIF
+            IF c == "X" .OR. c == "O"
+                cDead := IIF( s_lScoring .OR. s_lOver, SubStr( hb_defaultValue( s_cDead, "" ), ( y - 1 ) * n + x, 1 ), "" )
+                IF cDead == "x"
+                    /* a dead stone: drawn faint */
+                    cColor := IIF( c == "X", "N+", "W" ) + cBg
+                ELSE
+                    cColor := IIF( c == "X", "N", "W+" ) + cBg
+                ENDIF
+                DispOutAt( y, 3 + ( x - 1 ) * 2, cStone, cColor )
+            ELSE
+                IF ( s_lScoring .OR. s_lOver ) .AND. s_aOwner != NIL .AND. ! Empty( s_cDead )
+                    nOwn := s_aOwner[ ( y - 1 ) * n + x ]
+                ELSE
+                    nOwn := 0
+                ENDIF
+                IF Abs( nOwn ) > 0.5
+                    /* territory */
+                    DispOutAt( y, 3 + ( x - 1 ) * 2, cDot, IIF( nOwn > 0, "N", "W+" ) + cBg )
+                ELSE
+                    DispOutAt( y, 3 + ( x - 1 ) * 2, GridChar( x, y ), "N" + cBg )
+                ENDIF
+            ENDIF
+            cFill := IIF( x < n, cH, " " )
+            DispOutAt( y, 4 + ( x - 1 ) * 2, cFill, cWood )
+        NEXT
+    NEXT
+
+RETURN
+
+STATIC FUNCTION GridChar( x, y )
+
+    LOCAL n := s_nSize
+
+    IF IsStar( x, y )
+        RETURN ht_glyph( 0x254B, "+" )
+    ENDIF
+    DO CASE
+    CASE y == 1 .AND. x == 1 ; RETURN ht_glyph( 0x250C, "+" )
+    CASE y == 1 .AND. x == n ; RETURN ht_glyph( 0x2510, "+" )
+    CASE y == n .AND. x == 1 ; RETURN ht_glyph( 0x2514, "+" )
+    CASE y == n .AND. x == n ; RETURN ht_glyph( 0x2518, "+" )
+    CASE y == 1              ; RETURN ht_glyph( 0x252C, "+" )
+    CASE y == n              ; RETURN ht_glyph( 0x2534, "+" )
+    CASE x == 1              ; RETURN ht_glyph( 0x251C, "+" )
+    CASE x == n              ; RETURN ht_glyph( 0x2524, "+" )
+    ENDCASE
+
+RETURN ht_glyph( 0x253C, "+" )
+
+/* the intersection (1-based) under widget cell nRow, nCol */
+METHOD FUNCTION pointAt( nRow, nCol, nX, nY ) CLASS HTGoBoard
+
+    IF nRow < 1 .OR. nRow > s_nSize .OR. nCol < 3 .OR. nCol > 2 + s_nSize * 2
+        RETURN .F.
+    ENDIF
+    nY := nRow
+    nX := Int( ( nCol - 3 ) / 2 ) + 1
+
+RETURN nX >= 1 .AND. nX <= s_nSize
+
+METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTGoBoard
+
+    LOCAL nX, nY
+
+    IF eventMouse:nKey == K_LBUTTONDOWN .AND. ::pointAt( eventMouse:mouseRow, eventMouse:mouseCol, @nX, @nY )
+        ::FcurX := nX
+        ::FcurY := nY
+        IF s_lScoring
+            ToggleDead( nX, nY )
+        ELSE
+            HumanMove( nX, nY )
+        ENDIF
+        Refresh()
+    ENDIF
+
+RETURN
+
+METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTGoBoard
+
+    LOCAL nKey := keyEvent:key, cKey := Upper( hb_keyChar( nKey ) ), n := s_nSize
+
+    DO CASE
+    CASE nKey == K_LEFT
+        ::FcurX := IIF( ::FcurX > 1, ::FcurX - 1, n )
+    CASE nKey == K_RIGHT
+        ::FcurX := IIF( ::FcurX < n, ::FcurX + 1, 1 )
+    CASE nKey == K_UP
+        ::FcurY := IIF( ::FcurY > 1, ::FcurY - 1, n )
+    CASE nKey == K_DOWN
+        ::FcurY := IIF( ::FcurY < n, ::FcurY + 1, 1 )
+    CASE nKey == K_ENTER .OR. nKey == K_SPACE
+        IF s_lScoring
+            IF nKey == K_ENTER
+                FinishScoring()
+            ELSE
+                ToggleDead( ::FcurX, ::FcurY )
+            ENDIF
+        ELSE
+            HumanMove( ::FcurX, ::FcurY )
+        ENDIF
+    CASE cKey == "P"
+        HumanMove( 0, 0 )
+    CASE cKey == "U"
+        Undo()
+    CASE cKey == "H"
+        Hint()
+    CASE cKey == "R"
+        Resign()
+    OTHERWISE
+        RETURN
+    ENDCASE
+    keyEvent:accept()
+    Refresh()
+
+RETURN
+
+/*----------------------------------------------------------- the panel */
+
+CLASS HTGoInfo FROM HTWidget
+
+PUBLIC:
+
+    CONSTRUCTOR new( parent )
+    METHOD paintEvent( event )
+
+ENDCLASS
+
+METHOD new( parent ) CLASS HTGoInfo
+
+    ::super:new( parent )
+    ::FisVisible := .T.
+
+RETURN self
+
+METHOD PROCEDURE paintEvent( event ) CLASS HTGoInfo
+
+    LOCAL aInfo := GO_INFO( s_hGame ), nW := ::Fwidth, r, a, nBar, cStone := ht_glyph( 0x25CF, "O" )
+    LOCAL cWin := "W/N", nRate
+
+    HB_SYMBOL_UNUSED( event )
+    FOR r := 0 TO ::Fheight - 1
+        DispOutAt( r, 0, Space( nW ), cWin )
+    NEXT
+    r := 0
+    DispOutAt( r++, 0, PadR( "Go " + hb_ntos( s_nSize ) + "x" + hb_ntos( s_nSize ) + ", komi " + hb_ntos( s_nKomi ) + ;
+                             ", " + { "easy", "normal", "hard" }[ s_nLevel ], nW ), "W+/N" )
+    r++
+    DispOutAt( r, 0, cStone, "N/GR" )
+    DispOutAt( r++, 2, PadR( "Black: " + IIF( s_nHuman == 1, "you", "computer" ) + ;
+                             "  captured " + hb_ntos( aInfo[ 5 ] ), nW - 2 ), cWin )
+    DispOutAt( r, 0, cStone, "W+/GR" )
+    DispOutAt( r++, 2, PadR( "White: " + IIF( s_nHuman == 2, "you", "computer" ) + ;
+                             "  captured " + hb_ntos( aInfo[ 6 ] ), nW - 2 ), cWin )
+    r++
+    DispOutAt( r++, 0, PadR( "Move " + hb_ntos( aInfo[ 4 ] ) + ;
+                             IIF( aInfo[ 7 ] >= 0, ", last " + MoveName( aInfo[ 7 ], aInfo[ 8 ] ), "" ), nW ), cWin )
+    DispOutAt( r++, 0, PadR( IIF( s_lOver, "Result: " + s_cResult, ;
+                         IIF( s_lScoring, "Counting: click groups, Enter", ;
+                         IIF( aInfo[ 3 ] == 1, "Black", "White" ) + " to play" ) ), nW ), cWin )
+    r++
+    a := s_aThink
+    IF a != NIL .AND. a[ 1 ] > 0
+        /* the computer's view: its chance to win, from its own side */
+        nRate := a[ 4 ]
+        DispOutAt( r++, 0, PadR( IIF( s_lThinking, "Thinking: ", "Last search: " ) + ;
+                                 hb_ntos( a[ 1 ] ) + " games", nW ), cWin )
+        DispOutAt( r++, 0, PadR( "Best " + MoveName( a[ 2 ], a[ 3 ] ) + ", " + ;
+                                 IIF( s_lHint .OR. ( s_aHint != NIL ), "your", "its" ) + " chance " + ;
+                                 hb_ntos( Round( nRate * 100, 0 ) ) + "%", nW ), cWin )
+        nBar := Min( nW, 30 )
+        DispOutAt( r++, 0, Replicate( ht_glyph( 0x2588, "#" ), Round( nRate * nBar, 0 ) ) + ;
+                           Replicate( ht_glyph( 0x2591, "." ), nBar - Round( nRate * nBar, 0 ) ), "G+/N" )
+    ENDIF
+    IF s_lOver .OR. s_lScoring
+        r++
+        DispOutAt( r, 0, PadR( "Estimate: " + IIF( GO_SCORE( s_hGame, hb_defaultValue( s_cDead, "" ) ) > 0, "B+", "W+" ) + ;
+                                 hb_ntos( Abs( GO_SCORE( s_hGame, hb_defaultValue( s_cDead, "" ) ) ) ), nW ), cWin )
+    ENDIF
+
+RETURN
