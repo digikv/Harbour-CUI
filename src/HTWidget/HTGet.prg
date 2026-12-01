@@ -81,6 +81,7 @@ PROTECTED:
 
     METHOD selectionRange()                             /* { nFrom, nTo } buffer positions, nTo exclusive, or NIL */
     METHOD deleteSelection()
+    METHOD pasteText( cText )
 
 PUBLIC:
 
@@ -293,7 +294,9 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTGet
 RETURN
 
 /** Delegates keyboard input to the internal TGet for full PICTURE-aware editing.
- * Supports insert/overwrite toggle (Ins), undo (Ctrl+U), word navigation (Ctrl+Left/Right).
+ * Supports insert/overwrite toggle (Ins), undo (Ctrl+U), word navigation (Ctrl+Left/Right),
+ * and the clipboard: Ctrl+C / Ctrl+Ins copy, Ctrl+X cut, Ctrl+V / Shift+Ins paste
+ * (copy without a selection copies the whole field).
  * @param keyEvent HTKeyEvent
  */
 METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTGet
@@ -302,7 +305,7 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTGet
     LOCAL lOldChanged
     LOCAL cChar
     LOCAL nKey, nOldPos
-    LOCAL lShift, lNav
+    LOCAL lShift, lNav, lCtrl, nShifts
 
     IF ::FreadOnly .OR. ::FoGet == NIL .OR. ! ::FlGetActive
         RETURN
@@ -310,6 +313,29 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTGet
 
     lOldChanged := ::FoGet:changed
     nKey := keyEvent:key
+
+    /* the clipboard. K_CTRL_C = K_PGDN (3), K_CTRL_X = K_DOWN (24),
+       K_CTRL_V = K_INS (22): they are the clipboard keys only with Ctrl held
+       (Shift+Ins pastes), otherwise they keep their meaning */
+    IF nKey = K_CTRL_C .OR. nKey = K_CTRL_X .OR. nKey = K_CTRL_V .OR. nKey = K_CTRL_INS
+        nShifts := hb_gtInfo( HB_GTI_KBDSHIFTS )
+        lCtrl  := hb_bitAnd( nShifts, HB_GTI_KBD_CTRL ) != 0
+        lShift := hb_bitAnd( nShifts, HB_GTI_KBD_SHIFT ) != 0
+        IF nKey = K_CTRL_INS .OR. ( lCtrl .AND. nKey = K_CTRL_C )
+            hb_gtInfo( HB_GTI_CLIPBOARDDATA, IIF( ::hasSelection(), ::selectedText(), AllTrim( ::FoGet:buffer ) ) )
+            keyEvent:accept()
+            RETURN
+        ELSEIF lCtrl .AND. nKey = K_CTRL_X
+            IF ::hasSelection()
+                hb_gtInfo( HB_GTI_CLIPBOARDDATA, ::selectedText() )
+                ::deleteSelection()
+            ENDIF
+            nKey := -1   /* only the redraw and onChange below */
+        ELSEIF ( lCtrl .OR. lShift ) .AND. nKey = K_CTRL_V
+            ::pasteText( hb_gtInfo( HB_GTI_CLIPBOARDDATA ) )
+            nKey := -1
+        ENDIF
+    ENDIF
 
     /* Shift + Left/Right/Home/End/Ctrl+Left/Right selects; the same keys
        without Shift drop the selection. Del, Backspace and typing act on it. */
@@ -327,6 +353,8 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTGet
     ENDIF
 
     SWITCH nKey
+    CASE -1   /* cut / paste, done above */
+        EXIT
     CASE K_LEFT
         ::FlSelLast := .F.
         ::FoGet:left()
@@ -502,6 +530,34 @@ METHOD PROCEDURE deleteSelection() CLASS HTGet
     NEXT
     ::FoGet:pos := aRange[ 1 ]
     ::clearSelection()
+
+RETURN
+
+/** Types cText into the field at the cursor (its first line; the selection is
+ * replaced), as if it were typed: the picture decides what is accepted.
+ */
+METHOD PROCEDURE pasteText( cText ) CLASS HTGet
+
+    LOCAL nPos, cChar
+
+    IF ! HB_ISSTRING( cText ) .OR. cText == ""
+        RETURN
+    ENDIF
+    IF ( nPos := hb_UAt( Chr( 13 ), cText ) ) > 0 .OR. ( nPos := hb_UAt( Chr( 10 ), cText ) ) > 0
+        cText := hb_ULeft( cText, nPos - 1 )
+    ENDIF
+    cText := StrTran( cText, Chr( 9 ), " " )
+    IF ::hasSelection()
+        ::deleteSelection()
+    ENDIF
+    FOR nPos := 1 TO hb_ULen( cText )
+        cChar := hb_USubStr( cText, nPos, 1 )
+        IF Set( _SET_INSERT )
+            ::FoGet:insert( cChar )
+        ELSE
+            ::FoGet:overStrike( cChar )
+        ENDIF
+    NEXT
 
 RETURN
 
