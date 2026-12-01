@@ -19,7 +19,7 @@ STATIC oStatusBar
 PROCEDURE Main()
 
     LOCAL app, w1, brw, oCtxMenu
-    LOCAL nW, nH, nCW, nCH
+    LOCAL nW, nH, nCW, nCH, i
 
     ht_cuiSetupDisplay( 40, 131 )
 
@@ -38,6 +38,10 @@ PROCEDURE Main()
         { "PRJ-07", "hbclass",    "OOP",        7800.00 }, ;
         { "PRJ-08", "hbct",       "Contrib",    5300.00 }  ;
     }
+    /* more rows, so that the scroll bar has something to scroll */
+    FOR i := 9 TO 60
+        AAdd( aData, { "PRJ-" + StrZero( i, 2 ), "Project " + hb_ntos( i ), "Other", i * 1000.00 } )
+    NEXT
 
     app := HTApplication():new()
 
@@ -50,6 +54,11 @@ PROCEDURE Main()
     brw:setGoTopBlock( {|| nRecNo := 1 } )
     brw:setGoBottomBlock( {|| nRecNo := Len( aData ) } )
     brw:setSkipBlock( {|n| ArraySkip( n ) } )
+
+    /* scroll bars; for an array the browse is told where it is */
+    brw:vScrollBar := .T.
+    brw:hScrollBar := .T.
+    brw:positionBlock := {|| { nRecNo, Len( aData ) } }
 
     /* columns use read/write blocks for inline editing support */
     brw:addColumn( "Code",   {|x| IIF( x == NIL, aData[ nRecNo, 1 ], aData[ nRecNo, 1 ] := x ) }, 7 )

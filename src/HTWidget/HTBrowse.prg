@@ -13,6 +13,14 @@
  *   oBrw:addColumn( "Name", {|| FIELD->NAME }, 20 )
  *   oBrw:addColumn( "City", {|| FIELD->CITY }, 15 )
  *   oBrw:onActivated := {|r,c| EditRecord() }
+ *   oBrw:vScrollBar := .T.        // scroll bars: the right column, the
+ *   oBrw:hScrollBar := .T.        // bottom row of the widget
+ *
+ * The vertical bar shows where the current record is: OrdKeyNo() /
+ * OrdKeyCount() of the work area, or what positionBlock returns, e.g. for
+ * an array: oBrw:positionBlock := {|| { nRow, Len( aData ) } }.
+ * The horizontal bar shows the current column of all columns. A click on
+ * an arrow moves one row / column, on the track a page / a column.
  *
  * @see HTScrollBar, HTTheme
  */
@@ -40,6 +48,9 @@ PROTECTED:
     METHOD editKey( nKey )
     METHOD repaintSelf()
     METHOD clearRight( cColor )
+    METHOD paintScrollBars()
+    METHOD scrollBarClick( nRow, nCol )
+    METHOD position()
 
 PUBLIC:
 
@@ -99,6 +110,9 @@ PUBLIC:
     PROPERTY extraColors READWRITE INIT ""        /* color pairs after the theme's six (pair 7, ...): colorBlock */
     PROPERTY onBeginEdit READWRITE               /* {|nRow, nCol, xValue| lAllow} */
     PROPERTY onEndEdit READWRITE                 /* {|nRow, nCol, xOldValue, xNewValue| lAccept} */
+    PROPERTY vScrollBar READWRITE INIT .F.       /* .T.: a vertical scroll bar in the right column */
+    PROPERTY hScrollBar READWRITE INIT .F.       /* .T.: a horizontal scroll bar in the bottom row */
+    PROPERTY positionBlock READWRITE             /* {|| { nPos, nCount } } for the vertical bar (default: the work area's) */
 
 ENDCLASS
 
@@ -175,6 +189,14 @@ METHOD PROCEDURE configureBrowse() CLASS HTBrowse
         nRight  := nLeft + ht_MaxCol()
     ENDIF
 
+    /* the scroll bars take the right column and the bottom row */
+    IF ::FvScrollBar .AND. nRight > nLeft
+        nRight--
+    ENDIF
+    IF ::FhScrollBar .AND. nBottom > nTop
+        nBottom--
+    ENDIF
+
     /* alignLeft: when all columns fit, TBrowse ends with the last one - it
        would center them, putting half of the free width on the left */
     IF ::FalignLeft
@@ -246,6 +268,10 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTBrowse
     /* TBrowse writes one character per cell: give CJK characters their
        second cell (the whole browse was just redrawn - see ht_widenRegion) */
     ht_widenRegion( ::FoBrowse:nTop, ::FoBrowse:nLeft, ::FoBrowse:nBottom, ::FoBrowse:nRight )
+
+    IF ::FvScrollBar .OR. ::FhScrollBar
+        ::paintScrollBars()
+    ENDIF
 
     /* inline editor over the current cell. TBrowse (core RTL, absolute
        coordinates) leaves the cursor on the current cell after
@@ -438,6 +464,11 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTBrowse
 
         IF nMouseRow < 0
             RETURN
+        ENDIF
+
+        IF ( ::FvScrollBar .OR. ::FhScrollBar ) .AND. ::scrollBarClick( nMouseRow, eventMouse:mouseCol )
+            ::repaintSelf()
+            EXIT
         ENDIF
 
         /* header height: 1 for heading text + 1 for separator if present */
@@ -843,6 +874,132 @@ METHOD FUNCTION fitWidth( nWidth ) CLASS HTBrowse
     NEXT
 
 RETURN Max( 1, nTotal )
+
+/** The vertical position: { nPos, nCount } from positionBlock, else from the
+ * work area (OrdKeyNo() / OrdKeyCount(), RecNo() / LastRec() without an
+ * order), NIL when it is not known.
+ */
+METHOD FUNCTION position() CLASS HTBrowse
+
+    LOCAL a, nPos, nCount
+
+    IF ::FpositionBlock != NIL
+        a := Eval( ::FpositionBlock )
+        IF HB_ISARRAY( a ) .AND. Len( a ) >= 2 .AND. HB_ISNUMERIC( a[ 1 ] ) .AND. HB_ISNUMERIC( a[ 2 ] )
+            RETURN a
+        ENDIF
+        RETURN NIL
+    ENDIF
+    IF Used()
+        nCount := OrdKeyCount()
+        nPos := OrdKeyNo()
+        IF ! HB_ISNUMERIC( nCount ) .OR. nCount <= 0
+            nCount := LastRec()
+            nPos := RecNo()
+        ENDIF
+        IF Eof()
+            nPos := nCount
+        ENDIF
+        RETURN { nPos, nCount }
+    ENDIF
+
+RETURN NIL
+
+/** Paints the scroll bars (viewport coordinates): arrows at the ends, the
+ * thumb at the position. Without a known position the thumb is at the top
+ * (hitTop), the bottom (hitBottom) or in the middle.
+ */
+METHOD PROCEDURE paintScrollBars() CLASS HTBrowse
+
+    LOCAL cColor := HTTheme():getColor( HT_CLR_SCROLLBAR )
+    LOCAL cTrack := ht_glyph( 0x2591, ":" ), cThumb := ht_glyph( 0x2588, "#" )
+    LOCAL nLen, nThumb, nAt, i, a, nRows, nCols, nCount
+
+    nRows := ::Fheight - IIF( ::FhScrollBar, 1, 0 )
+    nCols := ::Fwidth - IIF( ::FvScrollBar, 1, 0 )
+
+    IF ::FvScrollBar .AND. nRows >= 3
+        nLen := nRows - 2
+        a := ::position()
+        IF a != NIL .AND. a[ 2 ] > 0
+            nThumb := Max( 1, Min( nLen, Int( nLen * ::FoBrowse:rowCount / a[ 2 ] ) ) )
+            nAt := Int( ( nLen - nThumb ) * ( Max( 1, Min( a[ 1 ], a[ 2 ] ) ) - 1 ) / Max( 1, a[ 2 ] - 1 ) )
+        ELSE
+            nThumb := 1
+            nAt := IIF( ::FoBrowse:hitTop, 0, IIF( ::FoBrowse:hitBottom, nLen - 1, Int( ( nLen - 1 ) / 2 ) ) )
+        ENDIF
+        DispOutAt( 0, ::Fwidth - 1, ht_glyph( 0x25B2, "^" ), cColor )
+        FOR i := 0 TO nLen - 1
+            DispOutAt( i + 1, ::Fwidth - 1, IIF( i >= nAt .AND. i < nAt + nThumb, cThumb, cTrack ), cColor )
+        NEXT
+        DispOutAt( nRows - 1, ::Fwidth - 1, ht_glyph( 0x25BC, "v" ), cColor )
+    ENDIF
+
+    IF ::FhScrollBar .AND. nCols >= 3
+        nLen := nCols - 2
+        nCount := Max( 1, ::FoBrowse:colCount )
+        nThumb := Max( 1, Min( nLen, Int( nLen * ( ::FoBrowse:rightVisible - ::FoBrowse:leftVisible + 1 + ::FoBrowse:freeze ) / nCount ) ) )
+        nAt := Int( ( nLen - nThumb ) * ( ::FoBrowse:colPos - 1 ) / Max( 1, nCount - 1 ) )
+        DispOutAt( ::Fheight - 1, 0, ht_glyph( 0x25C4, "<" ), cColor )
+        FOR i := 0 TO nLen - 1
+            DispOutAt( ::Fheight - 1, i + 1, IIF( i >= nAt .AND. i < nAt + nThumb, cThumb, cTrack ), cColor )
+        NEXT
+        DispOutAt( ::Fheight - 1, nCols - 1, ht_glyph( 0x25BA, ">" ), cColor )
+        IF ::FvScrollBar
+            DispOutAt( ::Fheight - 1, ::Fwidth - 1, " ", cColor )
+        ENDIF
+    ENDIF
+
+RETURN
+
+/** A click on a scroll bar (widget coordinates): the arrows move one row /
+ * column, the track a page up / down or a column left / right of the thumb.
+ * @return .T. when the click was on a scroll bar
+ */
+METHOD FUNCTION scrollBarClick( nRow, nCol ) CLASS HTBrowse
+
+    LOCAL nRows := ::Fheight - IIF( ::FhScrollBar, 1, 0 )
+    LOCAL nCols := ::Fwidth - IIF( ::FvScrollBar, 1, 0 )
+    LOCAL a, nLen, nAt
+
+    IF ! HB_ISNUMERIC( nRow ) .OR. ! HB_ISNUMERIC( nCol )
+        RETURN .F.
+    ENDIF
+    IF ::FvScrollBar .AND. nCol == ::Fwidth - 1 .AND. nRow < nRows
+        ::configureBrowse()
+        DO CASE
+        CASE nRow == 0
+            ::FoBrowse:up()
+        CASE nRow == nRows - 1
+            ::FoBrowse:down()
+        OTHERWISE
+            /* above or below the thumb */
+            nLen := Max( 1, nRows - 2 )
+            a := ::position()
+            nAt := IIF( a != NIL .AND. a[ 2 ] > 1, Int( nLen * ( a[ 1 ] - 1 ) / ( a[ 2 ] - 1 ) ), Int( nLen / 2 ) )
+            IF nRow - 1 < nAt
+                ::FoBrowse:pageUp()
+            ELSE
+                ::FoBrowse:pageDown()
+            ENDIF
+        ENDCASE
+        RETURN .T.
+    ENDIF
+    IF ::FhScrollBar .AND. nRow == ::Fheight - 1
+        IF nCol < nCols
+            ::configureBrowse()
+            nLen := Max( 1, nCols - 2 )
+            nAt := Int( nLen * ( ::FoBrowse:colPos - 1 ) / Max( 1, ::FoBrowse:colCount - 1 ) )
+            IF nCol == 0 .OR. ( nCol < nCols - 1 .AND. nCol - 1 < nAt )
+                ::FoBrowse:left()
+            ELSE
+                ::FoBrowse:right()
+            ENDIF
+        ENDIF
+        RETURN .T.
+    ENDIF
+
+RETURN .F.
 
 /** alignLeft: blanks the cells right of the TBrowse (viewport coordinates).
  * @param cColor Color of the blank cells
