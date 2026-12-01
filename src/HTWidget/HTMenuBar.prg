@@ -24,6 +24,9 @@ PROTECTED:
     DATA FsubItem        INIT 0
     DATA FsubWinId       INIT NIL
     DATA FsubRect        INIT NIL
+    DATA FlastMenu       INIT 0     /* menu of the entry run last from a dropdown, 0 = none */
+    DATA FlastSub        INIT .F.   /* that entry was in a submenu */
+    DATA FlRemember      INIT .F.   /* setRememberLast(): menus open on their last entry */
 
     METHOD openMenu( nIndex )
     METHOD closeMenu()
@@ -34,6 +37,7 @@ PROTECTED:
     METHOD reselectParent()
     METHOD openAt( nIndex )
     METHOD repaintParent()
+    METHOD remember( nSubItem )
 
 PUBLIC:
 
@@ -59,8 +63,15 @@ PUBLIC:
 
     /* highlights menu nMenu (default 1) as F10 does, without opening it */
     METHOD activate( nMenu )
-    /* opens menu nMenu's dropdown, first entry highlighted (F2..F9 menus) */
+    /* opens menu nMenu's dropdown on its last chosen entry, else the first (F2..F9 menus) */
     METHOD popup( nMenu )
+    /* after the action of a dropdown entry: its dropdown (and submenu) open again
+       on that entry, as in a classic MENU TO loop; .F. when it was not run from one */
+    METHOD reopenLast()
+    /* .T.: a menu opens on the entry chosen last in it and reopenLast() works
+       (classic MENU TO); .F. (default): always the first entry */
+    METHOD setRememberLast( l ) INLINE ::FlRemember := hb_defaultValue( l, .T. )
+    METHOD rememberLast()       INLINE ::FlRemember
 
 ENDCLASS
 
@@ -278,6 +289,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
     /* action shortcuts (HTAction:setShortcut( K_CTRL_B ), ...) work with
        the bar inactive or a dropdown open */
     IF ::FsubWinId == NIL .AND. ( oItem := ht_menuShortcut( aMenus, nKey ) ) != NIL
+        ::FlastMenu := 0
         ::closeMenu()
         ::FactiveMenu := 0
         ::FactiveItem := 0
@@ -321,6 +333,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
             IF ::FsubItem >= 1 .AND. ::FsubItem <= Len( aItems ) .AND. ;
                ! ht_menuIsSub( aItems[ ::FsubItem ] )
                 oItem := aItems[ ::FsubItem ]
+                ::remember( ::FsubItem )
                 ::closeMenu()
                 ::FactiveMenu := 0
                 ::FactiveItem := 0
@@ -339,6 +352,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
             i := ht_menuHotFind( aItems, nKey )
             IF i > 0 .AND. ! ht_menuIsSub( aItems[ i ] )
                 oItem := aItems[ i ]
+                ::remember( i )
                 ::closeMenu()
                 ::FactiveMenu := 0
                 ::FactiveItem := 0
@@ -412,6 +426,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
                 ::openSubMenu( .T. )
             ELSE
                 /* close first, so the action runs on a clean screen */
+                ::remember( 0 )
                 ::closeMenu()
                 ::FactiveMenu := 0
                 ::FactiveItem := 0
@@ -442,6 +457,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
                 ::openSubMenu( .T. )
             ELSE
                 oItem := aItems[ i ]
+                ::remember( 0 )
                 ::closeMenu()
                 ::FactiveMenu := 0
                 ::FactiveItem := 0
@@ -475,7 +491,7 @@ METHOD PROCEDURE activate( nMenu ) CLASS HTMenuBar
     ENDIF
 RETURN
 
-/** Opens menu nMenu's dropdown with its first entry highlighted; another
+/** Opens menu nMenu's dropdown on its last chosen entry (else the first); another
  * open dropdown is closed first.
  * @param nMenu 1-based menu index
  */
@@ -485,7 +501,7 @@ METHOD PROCEDURE popup( nMenu ) CLASS HTMenuBar
     ENDIF
 RETURN
 
-/** Opens menu nIndex with its first entry highlighted (Alt + hot key, or a
+/** Opens menu nIndex on its last chosen entry (Alt + hot key, or a
  * hot key letter on the active bar). */
 METHOD PROCEDURE openAt( nIndex ) CLASS HTMenuBar
 
@@ -498,6 +514,47 @@ METHOD PROCEDURE openAt( nIndex ) CLASS HTMenuBar
     ::repaintParent()
 
 RETURN
+
+/** Keeps the entry being run: the highlighted dropdown entry (a submenu's
+ * entry when nSubItem > 0) is where its menu opens next time. */
+METHOD PROCEDURE remember( nSubItem ) CLASS HTMenuBar
+
+    LOCAL aMenus := ::getMenus()
+
+    ::FlastMenu := 0
+    IF ::FactiveMenu < 1 .OR. ::FactiveMenu > Len( aMenus )
+        RETURN
+    ENDIF
+    aMenus[ ::FactiveMenu ]:nLast := ::FactiveItem
+    ::FlastSub := nSubItem > 0 .AND. ::FsubMenu != NIL
+    IF ::FlastSub
+        ::FsubMenu:nLast := nSubItem
+    ENDIF
+    ::FlastMenu := ::FactiveMenu
+
+RETURN
+
+/** Opens the dropdown of the entry run last (and its submenu) on that entry.
+ * @return .T. when it was opened */
+METHOD FUNCTION reopenLast() CLASS HTMenuBar
+
+    LOCAL nMenu := ::FlastMenu
+
+    ::FlastMenu := 0
+    IF nMenu < 1 .OR. nMenu > Len( ::getMenus() )
+        RETURN .F.
+    ENDIF
+    IF ! ::FlRemember
+        RETURN .F.
+    ENDIF
+    ::FactiveMenu := nMenu
+    ::openMenu( nMenu )
+    IF ::FlastSub
+        ::openSubMenu( .T. )
+    ENDIF
+    ::repaintParent()
+
+RETURN .T.
 
 /** Repaints the window holding the bar. */
 METHOD PROCEDURE repaintParent() CLASS HTMenuBar
@@ -571,8 +628,9 @@ METHOD PROCEDURE openMenu( nIndex ) CLASS HTMenuBar
     wFormat()
     ::FdropRect := { nDropTop, nDropLeft, nDropBottom, nDropRight }
 
-    /* every way in (Down, Enter, click, Left/Right) starts on the first entry */
-    ::FactiveItem := ht_menuStep( aItems, 0, 1 )
+    /* every way in (Down, Enter, click, Left/Right) starts on the entry chosen
+       last in this menu, the first one before that */
+    ::FactiveItem := ht_menuStart( aItems, IIF( ::FlRemember, oMenu:nLast, 0 ) )
     ::paintDropdown( oMenu )
 
 RETURN
@@ -653,7 +711,7 @@ METHOD PROCEDURE openSubMenu( lSelectFirst ) CLASS HTMenuBar
 
     ::FsubMenu := oSub
     ::FsubRect := { nTop, nLeft, nBottom, nRight }
-    ::FsubItem := IIF( HB_ISLOGICAL( lSelectFirst ) .AND. lSelectFirst, ht_menuStep( aSubItems, 0, 1 ), 0 )
+    ::FsubItem := IIF( HB_ISLOGICAL( lSelectFirst ) .AND. lSelectFirst, ht_menuStart( aSubItems, IIF( ::FlRemember, oSub:nLast, 0 ) ), 0 )
 
     ::paintMenuWindow( oSub, ::FsubWinId, ::FsubItem )
     ::reselectParent()
@@ -818,6 +876,7 @@ METHOD FUNCTION handleMouseClick( nAbsRow, nAbsCol ) CLASS HTMenuBar
         IF nItemIdx >= 1 .AND. nItemIdx <= Len( aItems ) .AND. ;
            ! ht_menuIsSep( aItems[ nItemIdx ] ) .AND. ! ht_menuIsSub( aItems[ nItemIdx ] )
             oItem := aItems[ nItemIdx ]
+            ::remember( nItemIdx )
             ::closeMenu()
             ::FactiveMenu := 0
             ::FactiveItem := 0
@@ -854,6 +913,7 @@ METHOD FUNCTION handleMouseClick( nAbsRow, nAbsCol ) CLASS HTMenuBar
                 RETURN .T.
             ENDIF
 
+            ::remember( 0 )
             ::closeMenu()
             ::FactiveMenu := 0
             ::FactiveItem := 0
@@ -1019,6 +1079,16 @@ STATIC FUNCTION ht_menuStep( aItems, nCur, nStep )
     NEXT
 
 RETURN 0
+
+/** Where a menu opens: its last chosen entry, else the first entry. */
+STATIC FUNCTION ht_menuStart( aItems, nLast )
+
+    IF HB_ISNUMERIC( nLast ) .AND. nLast >= 1 .AND. nLast <= Len( aItems ) .AND. ;
+       ! ht_menuIsSep( aItems[ nLast ] )
+        RETURN nLast
+    ENDIF
+
+RETURN ht_menuStep( aItems, 0, 1 )
 
 /** Box width (right - left) for a dropdown listing aItems; submenu
  * entries get room for the ► marker. */

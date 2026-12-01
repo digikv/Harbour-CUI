@@ -12,6 +12,8 @@ PROTECTED:
 
 PUBLIC:
 
+    DATA nLast INIT 0           /* the entry chosen last: the menu opens on it again */
+
     CONSTRUCTOR new( ... )
 
     METHOD addAction( ... )

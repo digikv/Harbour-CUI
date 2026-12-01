@@ -548,7 +548,7 @@ RETURN
 /* "&" hot keys, Alt + hot key, action shortcuts, the active bar */
 STATIC PROCEDURE TestMenuHotKeys()
 
-    LOCAL oBar, oFile, oEdit, oAct, oKurs
+    LOCAL oBar, oFile, oEdit, oAct, oKurs, oSub
     LOCAL cHit := ""
 
     oBar  := HTMenuBar():new()
@@ -577,6 +577,47 @@ STATIC PROCEDURE TestMenuHotKeys()
     Assert( "Menu: popup() opens that menu",        oBar:isMenuOpen() .AND. oBar:activeMenu() == 2 )
     oBar:handleKey( K_ENTER )
     Assert( "Menu: popup() highlights the first entry", cHit == "SKPS" )
+
+    /* the entry chosen last: the menu opens on it again; reopenLast() after the action */
+    oBar:popup( 2 )
+    oBar:handleKey( K_DOWN )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: rememberLast off by default",    ! oBar:rememberLast() .AND. ! oBar:reopenLast() )
+    oBar:popup( 2 )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: off: opens on the first entry",  cHit == "SKPSKS" )
+    cHit := "SKPS"
+    oEdit:nLast := 0
+    oBar:setRememberLast( .T. )
+    oBar:popup( 2 )
+    oBar:handleKey( K_DOWN )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: Down + Enter runs the second entry", cHit == "SKPSK" )
+    Assert( "Menu: reopenLast() opens that menu",   oBar:reopenLast() .AND. oBar:isMenuOpen() .AND. oBar:activeMenu() == 2 )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: reopened on the entry run last", cHit == "SKPSKK" )
+    oBar:popup( 2 )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: opens on the entry run last",    cHit == "SKPSKKK" )
+    oBar:handleKey( K_CTRL_B )
+    Assert( "Menu: no reopen after a shortcut",     ! oBar:reopenLast() .AND. ! oBar:isMenuOpen() )
+
+    oSub := oEdit:addMenu( "&Tabele" )
+    oSub:addAction( "&Banke" ):onTriggered := {|| cHit := "B" }
+    oSub:addAction( "&Mesta" ):onTriggered := {|| cHit := "M" }
+    oBar:popup( 2 )
+    oBar:handleKey( Asc( "t" ) )                    /* opens the submenu */
+    oBar:handleKey( K_DOWN )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: submenu entry runs",             cHit == "M" )
+    Assert( "Menu: reopenLast() opens the submenu too", oBar:reopenLast() )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: submenu reopened on its entry",  cHit == "M" .AND. ! oBar:isMenuOpen() )
+    cHit := ""
+    oBar:popup( 2 )
+    oBar:handleKey( K_RIGHT )                       /* the submenu, on Mesta */
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: submenu opens on its last entry", cHit == "M" )
 
     Assert( "Menu: barRow 1 by default",            oBar:barRow() == 1 )
     oBar:setBarRow( 0 )
