@@ -1,6 +1,6 @@
 # CBro - xBase database browser in character mode (Harbour-CUI)
 # build.bat (Windows) builds it with the newest Harbour in D:\tools\harbour-core.
-#   hbmk2 cbro.hbp                LetoDBf client (default)
+#   hbmk2 cbro.hbp                LetoDBf client (default; without LETO when it is not found)
 #   hbmk2 cbro.hbp -env:CBRO_LETODB=yes   LetoDB client
 # Linux: the same with the hbmk2 of that Harbour.
 # The XLSX class: ../../../xlsx/XLSXClass.prg (see below);
@@ -44,10 +44,38 @@ sddsqlt3.hbc
 # linking exception): -env:CBRO_NOCOMPILER=yes - scripts compile with harbour.exe
 {CBRO_NOCOMPILER}-prgflag=-DCBRO_NO_COMPILER
 
-# LETO driver: LetoDBf, or LetoDB with -env:CBRO_LETODB=yes (one of them: both are "LETO")
-{!CBRO_LETODB}-Llib/${hb_plat}/letodbf
-{CBRO_LETODB}-Llib/${hb_plat}/letodb
--lrddleto
+# LETO driver (LetoDBf, or LetoDB with -env:CBRO_LETODB=yes): only when its client
+# library (rddleto) is found, else CBro is built without LETO (Open from LetoDB Server
+# then says so). Looked for in lib/<platform>/letodbf | letodb here (MSVC: lib/win/msvc64 |
+# msvc/letodbf), then in C:\letodb\lib (MinGW)
+# Elsewhere: hbmk2 cbro.hbp -env:CBRO_LETO=yes -L<folder of the library>;
+# never: -env:CBRO_NOLETO=yes
+{!CBRO_NOLETO&!CBRO_LETODB&linux&hb_ispath='lib/linux/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&linux&hb_ispath='lib/linux/letodbf/librddleto.a'}-Llib/linux/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&linux&hb_ispath='lib/linux/letodbf/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&CBRO_LETODB&linux&hb_ispath='lib/linux/letodb/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&CBRO_LETODB&linux&hb_ispath='lib/linux/letodb/librddleto.a'}-Llib/linux/letodb
+{!CBRO_NOLETO&CBRO_LETODB&linux&hb_ispath='lib/linux/letodb/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-Llib/android/letodbf
+{!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-Llib/win/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-Llib/win/letodb
+{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-LC:/letodb/lib
+{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-Llib/win/msvc64/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-lrddleto
+{!CBRO_NOLETO&!CBRO_LETODB&msvc&hb_ispath='lib/win/msvc/letodbf/rddleto.lib'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&msvc&hb_ispath='lib/win/msvc/letodbf/rddleto.lib'}-Llib/win/msvc/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&msvc&hb_ispath='lib/win/msvc/letodbf/rddleto.lib'}-lrddleto
+{!CBRO_NOLETO&CBRO_LETO}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&CBRO_LETO}-lrddleto
 {win}-lws2_32
 # Android (hbapk.hb of Harbour-GUI): the contribs above built for Android, LetoDBf's client in
 # lib/android/letodbf; no ODBC there

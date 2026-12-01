@@ -44,7 +44,9 @@ REQUEST SQLMIX, SDDSQLITE3              /* Android has no ODBC */
 #else
 REQUEST SQLMIX, SDDODBC, SDDSQLITE3
 #endif
+#ifdef CBRO_LETO
 REQUEST LETO
+#endif
 
 #define CB_VERSION   "1.1.3"
 
@@ -772,6 +774,7 @@ RETURN IIF( n == 0, cPath + "/", Left( cPath, n + 2 ) )
 /* connects to the server of cPath once; .T. when connected */
 STATIC FUNCTION LetoConnect( cPath )
 
+#ifdef CBRO_LETO
     LOCAL cServer := LetoServer( cPath ), nConn := -1, cErr
 
     cErr := Try( {|| nConn := leto_Connect( cServer ) } )
@@ -783,6 +786,13 @@ STATIC FUNCTION LetoConnect( cPath )
     s_lLetoConn := .T.
 
 RETURN .T.
+#else
+    HB_SYMBOL_UNUSED( cPath )
+    Warn( "This CBro was built without the LetoDB client (the rddleto library was not found)." + hb_eol() + ;
+          "To use a LetoDB / LetoDBf server, build it with the client: see LETO in cbro.hbp." )
+
+RETURN .F.
+#endif
 
 STATIC FUNCTION OpenLeto( cPath, lReadOnly )
     IF ! LetoConnect( cPath )
@@ -825,7 +835,12 @@ STATIC FUNCTION LetoFiles( cServerDir, cSpec )
 
     LOCAL aDir := {}
 
+#ifdef CBRO_LETO
     Try( {|| aDir := leto_Directory( cServerDir + cSpec, "D" ) } )
+#else
+    HB_SYMBOL_UNUSED( cServerDir )
+    HB_SYMBOL_UNUSED( cSpec )
+#endif
 
 RETURN IIF( HB_ISARRAY( aDir ), aDir, {} )
 
