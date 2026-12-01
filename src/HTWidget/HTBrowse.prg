@@ -378,13 +378,13 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTBrowse
         ::configureBrowse()
         ::FoBrowse:goBottom()
         EXIT
-    CASE K_CTRL_PGUP
+    CASE K_CTRL_PGUP          /* first / last record, as in Clipper's TBrowse */
         ::configureBrowse()
-        ::FoBrowse:panHome()
+        ::FoBrowse:goTop()
         EXIT
     CASE K_CTRL_PGDN
         ::configureBrowse()
-        ::FoBrowse:panEnd()
+        ::FoBrowse:goBottom()
         EXIT
     CASE K_CTRL_LEFT
         ::configureBrowse()
