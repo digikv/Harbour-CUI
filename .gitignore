@@ -33,3 +33,7 @@ samples/cedit/hb_out.log
 CLAUDE.md
 *.apk
 *.idsig
+
+# the go sample: its learned book and the games it keeps
+samples/go/go.book
+samples/go/games/

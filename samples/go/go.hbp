@@ -1,7 +1,8 @@
 # Go against the computer (Harbour-CUI sample): hbmk2 go.hbp
-# needs hbgo (github.com/digikv/hbgo) cloned next to Harbour-CUI
+# needs hbgo (github.com/digikv/hbgo) and hbnn (github.com/digikv/hbnn) cloned next to Harbour-CUI
 -w3 -es2
 -ogo
 ../../hbtui.hbc
 ../../../hbgo/hbgo.hbc
+../../../hbnn/hbnn.hbc
 go.prg

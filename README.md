@@ -112,7 +112,7 @@ tools use: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md); details: [docs/FEATURES
 | `toast` | HTToast notifications |
 | `fonteditor` | Pixel font editor for `.glyphs` files: draw with the mouse, preview, build TTF + X11 fonts (F9) |
 | `game` | NEBULA RAID: a shooter drawn entirely with its own 8×8 font, held keys for moving and firing |
-| `go` | Go (baduk) against the computer, 9x9 / 13x13 / 19x19, learns openings from finished games; needs [hbgo](https://github.com/digikv/hbgo) cloned next to Harbour-CUI |
+| `go` | Go (baduk) against the computer, 9x9 / 13x13 / 19x19, a policy network on 9x9, learns openings from finished games and keeps every game in `games`; needs [hbgo](https://github.com/digikv/hbgo) and [hbnn](https://github.com/digikv/hbnn) cloned next to Harbour-CUI |
 | `showcase` | Full controls demo |
 | `cbro` | CBro, the database browser (own build: [samples/cbro](samples/cbro/README.md)) |
 | `cedit` | CEdit, the text editor ([samples/cedit](samples/cedit/README.md)) |

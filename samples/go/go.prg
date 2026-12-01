@@ -7,7 +7,7 @@
  * move that wins most often. It thinks in steps of a tenth of a second
  * (HTEventLoop():schedule), so the window stays alive and shows its estimate.
  *
- * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [game.sgf]
+ * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [-nonet] [game.sgf]
  * Mouse:  click on an intersection plays there
  * Keys:   arrows move the cursor, Enter / Space play, P pass, U undo
  *         (your move and the computer's), H hint, R resign,
@@ -15,11 +15,18 @@
  * Learning: after every finished game the computer counts its opening
  *         moves (and yours) as won or lost in go.book next to go.exe, and
  *         plays the next openings with that knowledge.
+ *         Every game played (finished or left) is saved as SGF in the
+ *         folder games next to go.exe, to learn from later (hbgo tools).
+ * Network: on 9x9 a policy network (hbgo/nets/policy9.nn, through hbnn)
+ *         tells the search which moves are worth a look: with it the
+ *         engine wins about 4 of 5 games against itself without it.
+ *         -nonet plays without it.
  * Game end: after two passes the dead stones are marked by the engine; a
  *         click on a group marks / unmarks it, Enter counts.
  *
- * The engine is the hbgo library (github.com/digikv/hbgo), cloned next to
- * Harbour-CUI and built there (hbmk2 hbgo.hbp).
+ * The engine is the hbgo library (github.com/digikv/hbgo), the network
+ * hbnn (github.com/digikv/hbnn), both cloned next to Harbour-CUI and built
+ * there (hbmk2 hbgo.hbp, hbmk2 hbnn.hbp).
  *
  * Build:  hbmk2 go.hbp            (text mode)
  *         hbmk2 go.hbp ..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -ogo_gui
@@ -37,10 +44,12 @@ STATIC s_aHint                                   /* { x, y } shown on the board 
 STATIC s_lScoring := .F., s_cDead, s_aOwner
 STATIC s_lOver := .F., s_cResult := ""
 STATIC s_cFile := ""
+STATIC s_lSaved := .T.                           /* the game is in games\ (or not worth it) */
+STATIC s_lNet := .F.                             /* the policy network is loaded */
 
 PROCEDURE Main( ... )
 
-    LOCAL app, oMenuBar, oMenu, oAct, nRows, nCols, cArg, cSgf := ""
+    LOCAL app, oMenuBar, oMenu, oAct, nRows, nCols, cArg, cSgf := "", lNet := .T.
 
     /* go [-white] [-9|-13|-19] [-easy|-hard] [game.sgf] */
     FOR EACH cArg IN hb_AParams()
@@ -53,6 +62,8 @@ PROCEDURE Main( ... )
             s_nLevel := 1
         CASE Lower( cArg ) == "-hard"
             s_nLevel := 3
+        CASE Lower( cArg ) == "-nonet"
+            lNet := .F.
         OTHERWISE
             cSgf := cArg
         ENDCASE
@@ -109,6 +120,9 @@ PROCEDURE Main( ... )
 
     /* what the computer learned from earlier games */
     GO_BOOKLOAD( BookFile() )
+    IF lNet
+        LoadNet()
+    ENDIF
     NewGame()
     IF ! Empty( cSgf )
         LoadSgf( cSgf )
@@ -123,7 +137,9 @@ RETURN
 
 STATIC PROCEDURE NewGame()
 
+    RecordGame()
     s_hGame := GO_NEW( s_nSize, s_nKomi )
+    s_lSaved := .F.
     s_lThinking := .F.
     s_lScoring := .F.
     s_lOver := .F.
@@ -178,6 +194,7 @@ STATIC PROCEDURE HumanMove( x, y )
         RETURN
     ENDIF
     s_aHint := NIL
+    s_lSaved := .F.
     AfterMove()
 
 RETURN
@@ -401,6 +418,44 @@ STATIC PROCEDURE LearnGame()
         GO_BOOKADD( s_hGame, IIF( Left( s_cResult, 1 ) == "B", 1, 2 ) )
         GO_BOOKSAVE( BookFile() )
     ENDIF
+    RecordGame()
+
+RETURN
+
+/* every game with a few moves goes to games\ next to go.exe (an SGF file
+   named by the date and time), finished with its result or left */
+STATIC PROCEDURE RecordGame()
+
+    LOCAL hProps
+
+    IF s_lSaved .OR. s_hGame == NIL .OR. GO_INFO( s_hGame )[ 4 ] < 4
+        RETURN
+    ENDIF
+    hProps := { "RU" => "Chinese", "PC" => "Harbour-CUI go", ;
+                "PB" => IIF( s_nHuman == 1, "Human", "hbgo " + LevelName() ), ;
+                "PW" => IIF( s_nHuman == 2, "Human", "hbgo " + LevelName() ) }
+    IF ! Empty( s_cResult )
+        hProps[ "RE" ] := s_cResult
+    ENDIF
+    s_lSaved := ! Empty( GO_GAMESAVE( s_hGame, hb_DirBase() + "games", hProps ) )
+
+RETURN
+
+STATIC FUNCTION LevelName()
+RETURN { "easy", "normal", "hard" }[ s_nLevel ] + IIF( s_lNet .AND. s_nSize == 9, " net", "" )
+
+/* the policy network: next to go.exe, or in hbgo cloned next to Harbour-CUI */
+STATIC PROCEDURE LoadNet()
+
+    LOCAL cFile, hNet
+
+    FOR EACH cFile IN { hb_DirBase() + "policy9.nn", ;
+                        hb_DirBase() + ".." + hb_ps() + ".." + hb_ps() + ".." + hb_ps() + "hbgo" + hb_ps() + "nets" + hb_ps() + "policy9.nn" }
+        IF hb_FileExists( cFile ) .AND. ( hNet := NN_LOAD( cFile ) ) != NIL
+            s_lNet := GO_SETPOLICY( NN_PREDICTOR( hNet ) )
+            EXIT
+        ENDIF
+    NEXT
 
 RETURN
 
@@ -445,7 +500,9 @@ STATIC PROCEDURE LoadSgf( cFile )
         RETURN
     ENDIF
     aInfo := GO_INFO( h )
+    RecordGame()
     s_hGame := h
+    s_lSaved := .T.         /* saved again only when you play on */
     s_nSize := aInfo[ 1 ]
     s_nKomi := aInfo[ 2 ]
     s_cFile := cFile
@@ -496,6 +553,7 @@ RETURN
 STATIC PROCEDURE Quit()
 
     s_lThinking := .F.
+    RecordGame()
     HTApplication():quit()
 
 RETURN
@@ -736,7 +794,7 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTGoInfo
     NEXT
     r := 0
     DispOutAt( r++, 0, PadR( "Go " + hb_ntos( s_nSize ) + "x" + hb_ntos( s_nSize ) + ", komi " + hb_ntos( s_nKomi ) + ;
-                             ", " + { "easy", "normal", "hard" }[ s_nLevel ], nW ), "W+/N" )
+                             ", " + LevelName(), nW ), "W+/N" )
     r++
     DispOutAt( r, 0, cStone, "N/GR" )
     DispOutAt( r++, 2, PadR( "Black: " + IIF( s_nHuman == 1, "you", "computer" ) + ;
