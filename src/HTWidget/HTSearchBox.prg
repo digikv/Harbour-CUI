@@ -745,6 +745,7 @@ METHOD PROCEDURE paintList() CLASS HTSearchBox
     oWin := ::topWindow()
     IF oWin != NIL
         wSelect( oWin:windowId, .F. )
+        ::repaintSelf()               /* the cursor back in the field, not after the list */
     ENDIF
 
 RETURN
