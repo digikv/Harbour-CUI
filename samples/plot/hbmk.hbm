@@ -1,0 +1,6 @@
+-w3 -es2
+../../hbtui.hbc
+# hbplot (https://github.com/digikv/hbplot) next to Harbour-CUI
+../../../hbplot/hbplot.hbc
+# HTImage on gtxwc draws through Xlib
+{unix}-lX11

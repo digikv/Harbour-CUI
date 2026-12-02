@@ -17,6 +17,7 @@ The full description of the library; the short version is in the [README](../REA
 | Layout | HTVBoxLayout, HTHBoxLayout, HTGridLayout |
 | Display | HTLabel, HTFrame, HTProgressBar, HTStatusBar, HTSeparator, HTScrollBar, HTTabWidget, HTToolBar, HTStepper (the steps of a process in a row: done, current, to come), HTBreadcrumb (a path as parts to click), HTSideBar (a navigation pane down the side of a window, as in Windows 11 apps: items with icons, group headings, badges, items kept at the bottom; folds to its icons), HTHexView (bytes in hex and text, files of any size read in blocks, find text or hex, go to an offset), HTLogView (output that grows: runs a command and shows its output while it runs, no console window; colors by kind - error, warning, ok; follows the end, "N new" when scrolled up; find, F8 next error, Shift+arrows mark, Ctrl-C copy) |
 | Charts | HTSparkline (live values, any height), HTBarChart (labels, compact values) - block characters, eight levels per row |
+| Pictures | HTImage: RGB pixels drawn as a real picture over its cells (gtwvt / gtxwc, a child window of the GT window, no dependencies) - e.g. charts of [hbplot](https://github.com/digikv/hbplot) (`samples/plot`); a text fallback in a terminal |
 | Feedback | HTToast (non-blocking notifications, auto-dismiss, stacking) |
 
 **Event system** — `HTEventLoop` with priority queue, mouse tracking, task scheduling. On Windows/gtwvt, mouse is driven by a Win32 WndProc subclass with coalesced `WM_MOUSEMOVE`. A widget that returns `.T.` from `mouseDragWanted()` (drawing, dragging) gets every mouse move and the button up while a button is held, also outside it. See [docs/EVENT_SYSTEM.md](EVENT_SYSTEM.md).
@@ -148,5 +149,5 @@ fonts, Linux packages — is listed in [docs/DEPENDENCIES.md](DEPENDENCIES.md). 
   - Windows: borderless fullscreen with the Consolas font scaled to fill the screen (or a maximized window: `ht_fullScreen( .F. )`); mouse via a Win32 WndProc bridge. Pixel-font programs should be DPI aware (manifest, see `samples/game/nebula.rc`), or Windows stretches them at 125% / 150%.
   - Linux: an X11 window that starts with the requested grid (default 40×131) in the GT's own font; mouse via `Inkey()`. `gtxwc` cannot scale its font, so resizing or maximizing the window changes the grid instead: the `HTMainWindow` shell and its bottom status bar follow, floating windows keep their place. Platform code is selected with `#ifdef __PLATFORM__WINDOWS`.
   - `gtxwc` draws with X core fonts and stops with "Cannot load 'fixed' font" when they are missing — install them first (Debian/Ubuntu: `sudo apt install xfonts-base`). Building Harbour itself with `gtxwc` needs `libx11-dev`.
-- Programs that call `ht_fontLoad()` / `ht_keyDown()` on Linux link Xlib (`{unix}-lX11` in their `hbmk.hbm`).
+- Programs that call `ht_fontLoad()` / `ht_keyDown()` or use `HTImage` on Linux link Xlib (`{unix}-lX11` in their `hbmk.hbm`).
 - Compiler flags: `-w3 -es2`

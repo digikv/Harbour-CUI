@@ -304,6 +304,11 @@ METHOD PROCEDURE hideEvent( hideEvent ) CLASS HTWidget
 
     /* shrink to title-bar strip docked on the last screen row */
     IF ! ::FlMinimized
+        /* pictures (HTImage) stay above the text: hide them; called by name, so
+           that programs without HTImage do not link its X11 / Win32 code */
+        IF hb_IsFunction( "HT_IMAGEHIDETREE" )
+            Do( "HT_IMAGEHIDETREE", self )
+        ENDIF
         IF ! HB_IsArray( ::FrestoreRect )
             ::FrestoreRect := { ::Fx, ::Fy, ::Fwidth, ::Fheight }
         ENDIF

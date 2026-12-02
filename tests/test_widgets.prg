@@ -42,6 +42,7 @@ PROCEDURE Main()
     TestMenuItems()
     TestTitleButtons()
     TestCharts()
+    TestImage()
     TestMessageWrap()
     TestPixelFont()
     TestBig5Screen()
@@ -694,6 +695,27 @@ STATIC PROCEDURE TestMessageWrap()
     Assert( "wrap: words", Len( a ) == 2 .AND. a[ 1 ] == "aaa bbb" .AND. a[ 2 ] == "ccc ddd" )
     a := ht_msgWrap( "abcdefghij", 4 )
     Assert( "wrap: long word split", Len( a ) == 3 .AND. a[ 1 ] == "abcd" .AND. a[ 3 ] == "ij" )
+
+RETURN
+
+/* HTImage without a GT window (gtnul): no picture, the fallback text; pixels kept */
+STATIC PROCEDURE TestImage()
+
+    LOCAL o, n := 0
+
+    QOut( "--- HTImage ---" )
+    Assert( "image: no GT window", ! ht_imageAvailable() )
+    Assert( "image: show fails", ! ht_imageShow( 1, Replicate( hb_BChar( 0 ), 12 ), 2, 2, 0, 0 ) )
+    Assert( "image: cell size array", Len( ht_cellSize() ) == 2 )
+    o := HTImage():new()
+    o:setImage( Replicate( hb_BChar( 255 ), 4 * 3 * 3 ), 4, 3 )
+    Assert( "image: setImage size", o:imageSize()[ 1 ] == 4 .AND. o:imageSize()[ 2 ] == 3 )
+    o:setImage( "short", 4, 3 )
+    Assert( "image: too few bytes", o:imageSize()[ 1 ] == 0 .AND. ! o:isShown() )
+    o:setSource( {|| n++, "" } )
+    o:paintEvent()
+    Assert( "image: no source call without a window", n == 0 )
+    o:destroy()
 
 RETURN
 
