@@ -169,7 +169,7 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS CNCMain
         keyEvent:accept()
         RETURN
     CASE lPanel .AND. ! Empty( c := cnc_AltLetter( nKey ) ) .AND. !( c $ "LFCNOR" )
-        keyEvent:accept()                       /* Alt + letter: quick search (NC) */
+        keyEvent:accept()                       /* Alt + letter / digit: quick search (NC) */
         s_aPanel[ s_nAct ]:quickSearch( Lower( c ) )
         RETURN
     ENDCASE
@@ -262,13 +262,18 @@ STATIC FUNCTION cnc_CtrlKey( c )
 
 RETURN .T.
 
-/* K_ALT_A .. K_ALT_Z -> "A" .. "Z", else "" */
+/* K_ALT_A .. K_ALT_Z -> "A" .. "Z", K_ALT_0 .. K_ALT_9 -> "0" .. "9", else "" */
 STATIC FUNCTION cnc_AltLetter( nKey )
 
     LOCAL aAlt := { K_ALT_A, K_ALT_B, K_ALT_C, K_ALT_D, K_ALT_E, K_ALT_F, K_ALT_G, K_ALT_H, K_ALT_I, ;
                     K_ALT_J, K_ALT_K, K_ALT_L, K_ALT_M, K_ALT_N, K_ALT_O, K_ALT_P, K_ALT_Q, K_ALT_R, ;
                     K_ALT_S, K_ALT_T, K_ALT_U, K_ALT_V, K_ALT_W, K_ALT_X, K_ALT_Y, K_ALT_Z }
+    LOCAL aDig := { K_ALT_0, K_ALT_1, K_ALT_2, K_ALT_3, K_ALT_4, K_ALT_5, K_ALT_6, K_ALT_7, K_ALT_8, K_ALT_9 }
     LOCAL n := AScan( aAlt, nKey )
+
+    IF n == 0 .AND. ( n := AScan( aDig, nKey ) ) > 0
+        RETURN Chr( 47 + n )                   /* names like 2025_..., 01 intro */
+    ENDIF
 
 RETURN IIF( n > 0, Chr( 64 + n ), "" )
 
@@ -2243,7 +2248,7 @@ RETURN ce_Join( { ;
     "                         moved, deleted together)", ;
     "  +  -  *      mark / unmark by a mask (*.prg), invert (while the", ;
     "               command line is empty)", ;
-    "  Ctrl-S, Alt + letter   quick search, the same letter again: the next one", ;
+    "  Ctrl-S, Alt + letter/digit   quick search, the same one again: the next one", ;
     "                         (Alt-L F C O R open the menus)", ;
     "  Ctrl-P       full view (Name, Ext, Size, Date), brief (2 columns),", ;
     "               brief as Total Commander (as many columns as fit), tree", ;
