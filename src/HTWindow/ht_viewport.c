@@ -569,6 +569,11 @@ HB_FUNC( HT_SETCLEARA )
    hb_retc_null();
 }
 
+HB_FUNC( HT_GETCLEARA )
+{
+   hb_retni( hb_gtGetClearColor() );
+}
+
 HB_FUNC( HT_GETCLEARB )
 {
    hb_retni( hb_gtGetClearChar() );
