@@ -167,7 +167,7 @@ METHOD PROCEDURE configureBrowse() CLASS HTBrowse
     ENDDO
 
     IF oWin != NIL
-        wSelect( oWin:windowId, .F. )
+        cui_wSelect( oWin:windowId, .F. )
         /* accumulate child offsets up to the window; +1 row for CUI title */
         nRelRow := 1
         nRelCol := 0
@@ -177,8 +177,8 @@ METHOD PROCEDURE configureBrowse() CLASS HTBrowse
             nRelCol += oAnc:x
             oAnc := oAnc:parent()
         ENDDO
-        nTop    := wRow() + nRelRow
-        nLeft   := wCol() + nRelCol
+        nTop    := cui_wRow() + nRelRow
+        nLeft   := cui_wCol() + nRelCol
         nBottom := nTop + Max( ::Fheight - 1, 0 )
         nRight  := nLeft + Max( ::Fwidth - 1, 0 )
     ELSE

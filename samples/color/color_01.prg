@@ -18,7 +18,7 @@ PROCEDURE Main()
         x := i - 1
         FOR j := 1 TO 16
             y := (j - 1) * 5
-            cColor := nToColor( n )
+            cColor := cui_nToColor( n )
 //            dispBox( x, y, x, y + 3, replicate( "@", 9 ), cColor )
             dispOutAt( x, y, cColor, cColor )
             ++n

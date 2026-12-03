@@ -172,7 +172,7 @@ All events inherit from `HTEvent` (which uses `HB_CLS_NOTOBJECT` for lightweight
 - **Keyboard events**: routed to the active (focused) window via `HTApplication():activeWindow()`.
 - **Mouse movement** (K_MOUSEMOVE): routed to the active window (not the window under cursor).
 
-ALL mouse events (clicks and moves) have their `mouseRow`/`mouseCol` recaptured using screen-absolute coordinates: `event:mouseRow := event:mouseAbsRow - wRow()`, `event:mouseCol := event:mouseAbsCol - wCol()`. This is immune to wFormat margin state from stale wSelect context.
+ALL mouse events (clicks and moves) have their `mouseRow`/`mouseCol` recaptured using screen-absolute coordinates: `event:mouseRow := event:mouseAbsRow - cui_wRow()`, `event:mouseCol := event:mouseAbsCol - cui_wCol()`. This is immune to wFormat margin state from stale wSelect context.
 
 ### Event Priority Queue
 
@@ -233,7 +233,7 @@ mouseEvent(event) on top-level window
   │    └── Reset all button state flags
   │
   ├── K_MOUSEMOVE
-  │    └── If FwinSysBtnMove: wMove(mouseAbsRow - clickOffsetY, mouseAbsCol - clickOffsetX)
+  │    └── If FwinSysBtnMove: cui_wMove(mouseAbsRow - clickOffsetY, mouseAbsCol - clickOffsetX)
   │         (screen-absolute positioning, no delta accumulation)
   │
   └── K_RBUTTONDOWN
@@ -376,19 +376,19 @@ LOCAL nAnim := HTEventLoop():scheduleRepeat( {|| ;
 
 | Space | Functions | Range | Use |
 |-------|-----------|-------|-----|
-| Screen absolute | `mRow(.T.)`, `wRow()`, `wCol()` | 0..MaxRow/MaxCol | Window positioning (wOpen, wMove) |
+| Screen absolute | `mRow(.T.)`, `cui_wRow()`, `cui_wCol()` | 0..MaxRow/MaxCol | Window positioning (wOpen, wMove) |
 | Window-relative | `mRow()`, `mCol()` (with wSelect) | 0..window dims | Hit-testing, mouse event coords |
 | Content-area | `child:x`, `child:y` | Inside border | Widget positioning in parent |
-| Viewport | `MaxRow()`, `MaxCol()` in `wFormat()` | Varies | Widget painting inside paintChild |
+| Viewport | `MaxRow()`, `MaxCol()` in `cui_wFormat()` | Varies | Widget painting inside paintChild |
 
 **Key rules:**
-- `wFormat()` with no args resets margins to (0,0,0,0)
-- `wFormat(t,l,b,r)` is **additive** to current margins
-- `wMove(row, col)` takes **absolute** screen position (not delta)
-- After `wBox()` + `wFormat()` reset, window margins are (0,0,0,0)
+- `cui_wFormat()` with no args resets margins to (0,0,0,0)
+- `cui_wFormat(t,l,b,r)` is **additive** to current margins
+- `cui_wMove(row, col)` takes **absolute** screen position (not delta)
+- After `cui_wBox()` + `cui_wFormat()` reset, window margins are (0,0,0,0)
 - `HTMouseEvent:mouseRow/mouseCol` are captured at event creation time, relative to the window selected at that moment
 
-**Viewport stack (`ht_wFormatPush()`/`ht_wFormatPop()`):** CT's `wFormat()` no-args reset destroys ALL margins including parent viewports. `ht_wFormatPush`/`Pop` provides proper nested viewport stacking — push adds margins and saves them on a stack, pop undoes only the last push. Used by `paintChild()` for nested widget viewports. Includes stack underflow detection via debug log.
+**Viewport stack (`ht_wFormatPush()`/`ht_wFormatPop()`):** CT's `cui_wFormat()` no-args reset destroys ALL margins including parent viewports. `ht_wFormatPush`/`Pop` provides proper nested viewport stacking — push adds margins and saves them on a stack, pop undoes only the last push. Used by `paintChild()` for nested widget viewports. Includes stack underflow detection via debug log.
 
 **Container margins:** Layout containers (widgets without a top-level window, created by `addLayout()`) use zero-based margins in `paintChild()` — no +1 border offset. Their `displayLayout()` uses full `Fwidth`/`Fheight` instead of subtracting 2 for borders. `repaintChild()` delegates upward to the parent window since containers have no window to select.
 

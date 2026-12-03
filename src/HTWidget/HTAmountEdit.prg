@@ -355,13 +355,13 @@ METHOD PROCEDURE calculator( cOp ) CLASS HTAmountEdit
     ::Fediting := .T.
     ::commit()
     IF oWin != NIL .AND. aOff != NIL .AND. oWin:windowId != NIL
-        wSelect( oWin:windowId, .F. )
-        nTop := wRow() + aOff[ 1 ] + 1
-        nLeft := wCol() + aOff[ 2 ] + ::Fwidth - _CALC_W
+        cui_wSelect( oWin:windowId, .F. )
+        nTop := cui_wRow() + aOff[ 1 ] + 1
+        nLeft := cui_wCol() + aOff[ 2 ] + ::Fwidth - _CALC_W
     ENDIF
     xResult := ht_calculator( ::Fvalue, nTop, nLeft, cOp, ::Fthou, ::FdecSep )
     IF oWin != NIL .AND. oWin:windowId != NIL
-        wSelect( oWin:windowId, .F. )
+        cui_wSelect( oWin:windowId, .F. )
     ENDIF
     IF xResult != NIL
         ::Fbuf := LTrim( Str( Round( xResult, ::Fdec ), 40, ::Fdec ) )

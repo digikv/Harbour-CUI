@@ -677,22 +677,22 @@ METHOD PROCEDURE openList() CLASS HTSearchBox
     ENDIF
     ::closeList()
 
-    wSelect( oWin:windowId, .F. )
+    cui_wSelect( oWin:windowId, .F. )
     /* windowOffset(): the field's row / column in its window, the title row counted */
-    nTop := wRow() + aOff[ 1 ] + 1
-    nLeft := wCol() + aOff[ 2 ]
+    nTop := cui_wRow() + aOff[ 1 ] + 1
+    nLeft := cui_wCol() + aOff[ 2 ]
     IF nTop + nRows - 1 > ht_ScreenMaxRow()                   /* no room under it: over it */
-        nTop := Max( 0, wRow() + aOff[ 1 ] - nRows )
+        nTop := Max( 0, cui_wRow() + aOff[ 1 ] - nRows )
     ENDIF
     nLeft := Max( 0, Min( nLeft, ht_ScreenMaxCol() + 1 - nW ) )
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FdropWinId := wOpen( nTop, nLeft, nTop + nRows - 1, nLeft + nW - 1, .T. )
-    wSetShadow( nOldShadow )
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FdropWinId := cui_wOpen( nTop, nLeft, nTop + nRows - 1, nLeft + nW - 1, .T. )
+    cui_wSetShadow( nOldShadow )
     ::FnDropRows := nRows
     ::FnDropW := nW
     ::paintList()
-    wSelect( oWin:windowId, .F. )
+    cui_wSelect( oWin:windowId, .F. )
 
 RETURN
 
@@ -701,13 +701,13 @@ METHOD PROCEDURE closeList() CLASS HTSearchBox
     LOCAL oWin
 
     IF ::FdropWinId != NIL
-        wClose( ::FdropWinId )
+        cui_wClose( ::FdropWinId )
         ::FdropWinId := NIL
         ::FnDropRows := 0
         ::FnDropW := 0
         oWin := ::topWindow()
         IF oWin != NIL
-            wSelect( oWin:windowId, .F. )
+            cui_wSelect( oWin:windowId, .F. )
         ENDIF
     ENDIF
 
@@ -721,7 +721,7 @@ METHOD PROCEDURE paintList() CLASS HTSearchBox
     IF ::FdropWinId == NIL
         RETURN
     ENDIF
-    wSelect( ::FdropWinId, .T. )
+    cui_wSelect( ::FdropWinId, .T. )
     nRows := MaxRow() + 1
     nW := MaxCol() + 1
     IF ::FnHigh < ::FnTop
@@ -744,7 +744,7 @@ METHOD PROCEDURE paintList() CLASS HTSearchBox
     ENDDO
     oWin := ::topWindow()
     IF oWin != NIL
-        wSelect( oWin:windowId, .F. )
+        cui_wSelect( oWin:windowId, .F. )
         ::repaintSelf()               /* the cursor back in the field, not after the list */
     ENDIF
 
@@ -770,11 +770,11 @@ METHOD PROCEDURE listLoop() CLASS HTSearchBox
             ENDIF
         ELSEIF event:className() == "HTMOUSEEVENT"
             IF ht_windowAtMousePos() == ::FdropWinId
-                wSelect( ::FdropWinId, .F. )
+                cui_wSelect( ::FdropWinId, .F. )
                 nRow := mRow()
                 oWin := ::topWindow()
                 IF oWin != NIL
-                    wSelect( oWin:windowId, .F. )
+                    cui_wSelect( oWin:windowId, .F. )
                 ENDIF
                 IF nRow >= 0 .AND. ::FnTop + nRow <= Len( ::Fresults )
                     IF event:nKey == K_LBUTTONDOWN

@@ -34,7 +34,7 @@ FUNCTION Main()
          AADD( ATAIL( aColor ), cColor )
 
          DispOutAt( yPos,     xPos, PADC( LEFT( SETCOLOR(), AT( ',', SETCOLOR() ) -1 ), 8 ) )
-         DispOutAt( yPos + 1, xPos, PADC( NToColor( ColorToN( SETCOLOR() ) ) , 8 ) )
+         DispOutAt( yPos + 1, xPos, PADC( cui_NToColor( cui_ColorToN( SETCOLOR() ) ) , 8 ) )
          DispOutAt( yPos + 2, xPos, REPLICATE( CHR(196), 8 ) )
 
          xPos += 8
@@ -46,8 +46,8 @@ FUNCTION Main()
 
    NEXT
 
-   SETCLEARB( CHR( 7 ) )
-   WOpen( 0, 0, 1, 7, .T. )
+   cui_SETCLEARB( CHR( 7 ) )
+   cui_WOpen( 0, 0, 1, 7, .T. )
 
    xPos := 1
    yPos := 1
@@ -73,7 +73,7 @@ FUNCTION Main()
 
       ENDCASE
 
-      WMOVE( ( yPos - 1 ) * 3 , ( xPos - 1 ) * 8 )
+      cui_WMOVE( ( yPos - 1 ) * 3 , ( xPos - 1 ) * 8 )
 
    ENDDO
 

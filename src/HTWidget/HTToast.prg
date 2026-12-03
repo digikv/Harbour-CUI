@@ -70,8 +70,8 @@ METHOD FUNCTION show( cMessage, nDurationMs, nColorCategory, nPlace ) CLASS HTTo
     cColor := HTTheme():getColor( nColorCategory )
 
     /* get screen dimensions from desktop window */
-    nPrevWin := wSelect()
-    wSelect( 0 )
+    nPrevWin := cui_wSelect()
+    cui_wSelect( 0 )
     nScreenRows := ht_ScreenMaxRow()
     nScreenCols := ht_ScreenMaxCol()
 
@@ -92,9 +92,9 @@ METHOD FUNCTION show( cMessage, nDurationMs, nColorCategory, nPlace ) CLASS HTTo
     nBottom := nTop + nToastHeight - 1
     nRight  := nLeft + nToastWidth - 1
 
-    nOldShadow := wSetShadow( -1 )
-    nWinId := wOpen( nTop, nLeft, nBottom, nRight, .F. )
-    wSetShadow( nOldShadow )
+    nOldShadow := cui_wSetShadow( -1 )
+    nWinId := cui_wOpen( nTop, nLeft, nBottom, nRight, .F. )
+    cui_wSetShadow( nOldShadow )
 
     FOR n := 0 TO nToastHeight - 1
         DispOutAt( n, 0, Space( nToastWidth ), cColor )
@@ -106,7 +106,7 @@ METHOD FUNCTION show( cMessage, nDurationMs, nColorCategory, nPlace ) CLASS HTTo
 
     /* restore previous window selection */
     IF nPrevWin > 0
-        wSelect( nPrevWin, .F. )
+        cui_wSelect( nPrevWin, .F. )
     ENDIF
 
 RETURN nWinId
@@ -130,7 +130,7 @@ METHOD PROCEDURE close( nWinId ) CLASS HTToast
     ENDIF
     FOR i := Len( ::FaToasts ) TO 1 STEP -1
         IF ::FaToasts[ i ][ 1 ] == nWinId
-            wClose( nWinId )
+            cui_wClose( nWinId )
             hb_ADel( ::FaToasts, i, .T. )
             RETURN
         ENDIF
@@ -153,7 +153,7 @@ METHOD PROCEDURE checkExpired() CLASS HTToast
 
     FOR i := Len( ::FaToasts ) TO 1 STEP -1
         IF nNow - ::FaToasts[ i ][ 2 ] >= ::FaToasts[ i ][ 3 ]
-            wClose( ::FaToasts[ i ][ 1 ] )
+            cui_wClose( ::FaToasts[ i ][ 1 ] )
             ADel( ::FaToasts, i )
             ASize( ::FaToasts, Len( ::FaToasts ) - 1 )
         ENDIF
@@ -167,7 +167,7 @@ METHOD PROCEDURE dismissAll() CLASS HTToast
     LOCAL i
 
     FOR i := 1 TO Len( ::FaToasts )
-        wClose( ::FaToasts[ i ][ 1 ] )
+        cui_wClose( ::FaToasts[ i ][ 1 ] )
     NEXT
     ::FaToasts := {}
 

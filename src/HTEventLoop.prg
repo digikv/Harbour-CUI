@@ -215,9 +215,9 @@ METHOD PROCEDURE run( oTarget, bCondition ) CLASS HTEventLoop
                target hit-tests in its own window's coordinates (as in
                HTApplication:exec) */
             IF event:className() == "HTMOUSEEVENT" .AND. oTarget:windowId != NIL
-                wSelect( oTarget:windowId, .F. )
-                event:mouseRow := event:mouseAbsRow - wRow()
-                event:mouseCol := event:mouseAbsCol - wCol()
+                cui_wSelect( oTarget:windowId, .F. )
+                event:mouseRow := event:mouseAbsRow - cui_wRow()
+                event:mouseCol := event:mouseAbsCol - cui_wCol()
             ENDIF
             event:setWidget( oTarget )
             oTarget:event( event )
@@ -327,15 +327,15 @@ METHOD PROCEDURE handleResize() CLASS HTEventLoop
         RETURN
     ENDIF
 
-    nOldWin := wSelect()
+    nOldWin := cui_wSelect()
     DispBegin()
 
     /* update desktop to new screen dimensions */
     desktop := app:desktop
     IF desktop != NIL
         desktop:setGeometry( 0, 0, ht_ScreenMaxCol() + 1, ht_ScreenMaxRow() + 1 )
-        wSelect( 0 )
-        wBoard()
+        cui_wSelect( 0 )
+        cui_wBoard()
         desktop:paintEvent( HTPaintEvent():new() )
         /* the desktop fill wiped the screen: lay the windows back from their
            layers, so the repaints below (which snapshot windows above the
@@ -359,7 +359,7 @@ METHOD PROCEDURE handleResize() CLASS HTEventLoop
     DispEnd()
 
     /* repaints select their own window: give the keyboard back */
-    wSelect( nOldWin, .F. )
+    cui_wSelect( nOldWin, .F. )
 
     /* reset mouse tracking (grid changed) */
     ::FmouseRow := -1

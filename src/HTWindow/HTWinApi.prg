@@ -20,9 +20,6 @@ STATIC s_nShadow    := -1   /* off until a secondary window enables HT_SHADOW_AT
 STATIC s_aBoard     := { 0, 0, 0, 0 }
 STATIC s_lInit      := .F.
 STATIC s_cDesktop   := NIL  /* full-screen base layer (stack bottom) */
-STATIC s_lMoveMode  := .T.  /* wSetMove(), wStep(), ctwLastKey(): kept for CT programs */
-STATIC s_aStep      := { 1, 1 }
-STATIC s_nCtwKey    := 0
 
 STATIC FUNCTION ht_winNew( nId, nTop, nLeft, nBottom, nRight )
     LOCAL hWin
@@ -91,7 +88,7 @@ STATIC FUNCTION ht_winArea( hWin )
 RETURN { hWin[ "top" ], hWin[ "left" ], hWin[ "shadBottom" ], hWin[ "shadRight" ] }
 
 STATIC FUNCTION ht_defaultBoxFrame()
-    LOCAL cFill := Chr( GetClearB() )
+    LOCAL cFill := Chr( cui_GetClearB() )
 RETURN _HT_BOX_SINGLE + cFill
 
 STATIC FUNCTION ht_colorIndex( xColor, nDefault )
@@ -115,7 +112,7 @@ STATIC FUNCTION ht_drawBoxAbs( nTop, nLeft, nBottom, nRight, xBox, xColor )
     IF HB_ISCHAR( xBox ) .AND. Len( xBox ) >= 8
         cBox := xBox
         IF Len( cBox ) < 9
-            cBox += Chr( GetClearB() )
+            cBox += Chr( cui_GetClearB() )
         ENDIF
     ENDIF
 
@@ -365,7 +362,7 @@ STATIC FUNCTION SetupDisplay( nRows, nCols )
 RETURN NIL
 
 /** Initializes the window system and virtual desktop (window 0). */
-FUNCTION ctWInit()
+FUNCTION cui_ctWInit()
     IF ! s_lInit
         s_lInit := .T.
         ht_cuiApplyPalette()
@@ -380,12 +377,12 @@ FUNCTION ctWInit()
 RETURN .T.
 
 /** Opens a new window at screen coordinates; returns numeric window id. */
-FUNCTION wOpen( nTop, nLeft, nBottom, nRight, lClear )
+FUNCTION cui_wOpen( nTop, nLeft, nBottom, nRight, lClear )
     LOCAL nId
     LOCAL hWin
     LOCAL aArea
 
-    ctWInit()
+    cui_ctWInit()
     hb_default( @lClear, .F. )   /* CT: optional (was a runtime error when left out) */
 
     nId  := s_nNextId++
@@ -416,7 +413,7 @@ FUNCTION wOpen( nTop, nLeft, nBottom, nRight, lClear )
 RETURN nId
 
 /** Closes a window, restoring the saved background. */
-FUNCTION wClose( nId )
+FUNCTION cui_wClose( nId )
     LOCAL hWin
     LOCAL aArea
     LOCAL nPrev
@@ -451,16 +448,16 @@ FUNCTION wClose( nId )
         IF Len( s_aZOrder ) > 0
             nPrev := s_aZOrder[ Len( s_aZOrder ) ]
         ENDIF
-        wSelect( nPrev, .F. )
+        cui_wSelect( nPrev, .F. )
     ENDIF
 
 RETURN nPrev
 
 /** Selects the active window; no args returns current id. */
-FUNCTION wSelect( nId, lBringToFront )
+FUNCTION cui_wSelect( nId, lBringToFront )
     LOCAL i
 
-    ctWInit()
+    cui_ctWInit()
 
     IF nId == NIL
         RETURN s_nCurrent
@@ -495,7 +492,7 @@ FUNCTION wSelect( nId, lBringToFront )
 RETURN nId
 
 /** Sets additive viewport margins; no args resets to 0,0,0,0. */
-FUNCTION wFormat( nTop, nLeft, nBottom, nRight )
+FUNCTION cui_wFormat( nTop, nLeft, nBottom, nRight )
     LOCAL hWin
 
     hWin := ht_winGet( s_nCurrent )
@@ -521,7 +518,7 @@ FUNCTION wFormat( nTop, nLeft, nBottom, nRight )
 RETURN 0
 
 /** Draws a border on the current window and sets 1,1,1,1 content margins. */
-FUNCTION wBox( xBox, cColor )
+FUNCTION cui_wBox( xBox, cColor )
     LOCAL hWin
     LOCAL nTop, nLeft, nBottom, nRight
 
@@ -638,7 +635,7 @@ FUNCTION ht_winDrag( nId, nGrabAbsRow, nGrabAbsCol )
         ht_winSaveDesktop()
     ENDIF
 
-    wSelect( nId, .T. )
+    cui_wSelect( nId, .T. )
     HT_SETVIEWPORT( 0, 0, -1, 0 )
 
     nOffR := nGrabAbsRow - hWin[ "top" ]
@@ -763,7 +760,7 @@ FUNCTION ht_winResize( nId, nMinW, nMinH, bPaint )
         ht_winSaveDesktop()
     ENDIF
 
-    wSelect( nId, .T. )
+    cui_wSelect( nId, .T. )
     HT_SETVIEWPORT( 0, 0, -1, 0 )
 
     nTop  := hWin[ "top" ]
@@ -1000,7 +997,7 @@ FUNCTION ht_winDragEnd( nId )
 RETURN NIL
 
 /** Programmatic move via compose stack + DispBegin. */
-FUNCTION wMove( nRow, nCol )
+FUNCTION cui_wMove( nRow, nCol )
     LOCAL hWin
     LOCAL nHeight, nWidth
     LOCAL nShadH, nShadW
@@ -1083,17 +1080,17 @@ FUNCTION wMove( nRow, nCol )
 RETURN 0
 
 /** Returns the top row of the current window (screen-absolute). */
-FUNCTION wRow()
+FUNCTION cui_wRow()
     LOCAL hWin := ht_winGet( s_nCurrent )
 RETURN IIF( hWin != NIL, hWin[ "top" ], 0 )
 
 /** Returns the left column of the current window (screen-absolute). */
-FUNCTION wCol()
+FUNCTION cui_wCol()
     LOCAL hWin := ht_winGet( s_nCurrent )
 RETURN IIF( hWin != NIL, hWin[ "left" ], 0 )
 
 /** Stores or returns the window board (movable area). */
-FUNCTION wBoard( nTop, nLeft, nBottom, nRight )
+FUNCTION cui_wBoard( nTop, nLeft, nBottom, nRight )
     IF nTop == NIL .AND. nLeft == NIL .AND. nBottom == NIL .AND. nRight == NIL
         s_aBoard[ 1 ] := 0
         s_aBoard[ 2 ] := 0
@@ -1120,7 +1117,7 @@ FUNCTION wBoard( nTop, nLeft, nBottom, nRight )
 RETURN 0
 
 /** Border mode — no-op compatibility stub. */
-FUNCTION wMode( nTop, nLeft, nBottom, nRight )
+FUNCTION cui_wMode( nTop, nLeft, nBottom, nRight )
     HB_SYMBOL_UNUSED( nTop )
     HB_SYMBOL_UNUSED( nLeft )
     HB_SYMBOL_UNUSED( nBottom )
@@ -1128,7 +1125,7 @@ FUNCTION wMode( nTop, nLeft, nBottom, nRight )
 RETURN 0
 
 /** Sets the default shadow color attribute; returns previous value. */
-FUNCTION wSetShadow( nAttr )
+FUNCTION cui_wSetShadow( nAttr )
     LOCAL nOld := s_nShadow
     IF nAttr != NIL
         s_nShadow := nAttr
@@ -1136,41 +1133,39 @@ FUNCTION wSetShadow( nAttr )
 RETURN nOld
 
 /** Sets the screen clear color (attribute A). */
-FUNCTION SetClearA( xColor )
+FUNCTION cui_SetClearA( xColor )
     HT_SETCLEARA( xColor )
 RETURN NIL
 
 /** Sets the screen clear character (attribute B). */
-FUNCTION SetClearB( x )
+FUNCTION cui_SetClearB( x )
     HT_SETCLEARB( x )
 RETURN NIL
 
 /** Returns the screen clear character. */
-FUNCTION GetClearB()
+FUNCTION cui_GetClearB()
 RETURN HT_GETCLEARB()
 
-/* The rest of hbct's window functions (ctwfunc.c). With all of them here a
-   program that also links hbct (for its other functions) never pulls in
-   ctwfunc.o - its wOpen(), wSelect() ... clashed with these ("multiple
-   definition of HB_FUN_WOPEN"). */
+/* More of CT's window functions, as cui_*: all of these are named cui_<CT name>,
+   so a program can link hbct as well (its own cui_wOpen() ... are CT's windows). */
 
 /** Returns the screen clear color. */
-FUNCTION GetClearA()
+FUNCTION cui_GetClearA()
 RETURN HT_GETCLEARA()
 
 /** Closes every window (the desktop stays); returns 0. */
-FUNCTION wAClose()
+FUNCTION cui_wAClose()
     LOCAL i
     FOR i := Len( s_aZOrder ) TO 1 STEP -1
         IF i <= Len( s_aZOrder ) .AND. s_aZOrder[ i ] != 0
-            wClose( s_aZOrder[ i ] )
+            cui_wClose( s_aZOrder[ i ] )
         ENDIF
     NEXT
-    wSelect( 0, .F. )
+    cui_wSelect( 0, .F. )
 RETURN 0
 
 /** The highest window handle in use. */
-FUNCTION wNum()
+FUNCTION cui_wNum()
     LOCAL nMax := 0, nId
     FOR EACH nId IN hb_hKeys( s_aWindows )
         nMax := Max( nMax, nId )
@@ -1178,16 +1173,16 @@ FUNCTION wNum()
 RETURN nMax
 
 /** Bottom row of the current window (screen-absolute). */
-FUNCTION wLastRow()
+FUNCTION cui_wLastRow()
     LOCAL hWin := ht_winGet( s_nCurrent )
 RETURN IIF( hWin != NIL, hWin[ "bottom" ], ht_ScreenMaxRow() )
 
 /** Right column of the current window (screen-absolute). */
-FUNCTION wLastCol()
+FUNCTION cui_wLastCol()
     LOCAL hWin := ht_winGet( s_nCurrent )
 RETURN IIF( hWin != NIL, hWin[ "right" ], ht_ScreenMaxCol() )
 
-/* the format area (inside wFormat()'s margins): lRelative = the margins
+/* the format area (inside cui_wFormat()'s margins): lRelative = the margins
    themselves, else screen-absolute coordinates; nPart 1 top 2 left 3 bottom 4 right */
 STATIC FUNCTION ht_winFormatCord( nPart, lRelative )
     LOCAL hWin := ht_winGet( s_nCurrent )
@@ -1204,21 +1199,21 @@ STATIC FUNCTION ht_winFormatCord( nPart, lRelative )
     ENDSWITCH
 RETURN hWin[ "right" ] - hWin[ "fmtRight" ]
 
-FUNCTION wFRow( lRelative )
+FUNCTION cui_wFRow( lRelative )
 RETURN ht_winFormatCord( 1, lRelative )
 
-FUNCTION wFCol( lRelative )
+FUNCTION cui_wFCol( lRelative )
 RETURN ht_winFormatCord( 2, lRelative )
 
-FUNCTION wFLastRow( lRelative )
+FUNCTION cui_wFLastRow( lRelative )
 RETURN ht_winFormatCord( 3, lRelative )
 
-FUNCTION wFLastCol( lRelative )
+FUNCTION cui_wFLastCol( lRelative )
 RETURN ht_winFormatCord( 4, lRelative )
 
 /** Centers the current window on the screen (lCenter .T.), else only moves
  *  it back into the screen when it is partly outside; returns its handle. */
-FUNCTION wCenter( lCenter )
+FUNCTION cui_wCenter( lCenter )
     LOCAL hWin := ht_winGet( s_nCurrent )
     LOCAL nH, nW, nRow, nCol
     IF hWin == NIL .OR. s_nCurrent == 0
@@ -1233,11 +1228,11 @@ FUNCTION wCenter( lCenter )
         nRow := Max( 0, Min( hWin[ "top" ], ht_ScreenMaxRow() + 1 - nH ) )
         nCol := Max( 0, Min( hWin[ "left" ], ht_ScreenMaxCol() + 1 - nW ) )
     ENDIF
-    wMove( nRow, nCol )
+    cui_wMove( nRow, nCol )
 RETURN s_nCurrent
 
 /** Hides a window (default: the current one); its content is kept. */
-FUNCTION wHide( nId )
+FUNCTION cui_wHide( nId )
     LOCAL hWin
     hb_default( @nId, s_nCurrent )
     hWin := ht_winGet( nId )
@@ -1253,8 +1248,8 @@ FUNCTION wHide( nId )
     ht_SyncViewport()
 RETURN NIL
 
-/** Shows a window hidden by wHide() again, with its content. */
-FUNCTION wShow( nId )
+/** Shows a window hidden by cui_wHide() again, with its content. */
+FUNCTION cui_wShow( nId )
     LOCAL hWin
     hb_default( @nId, s_nCurrent )
     hWin := ht_winGet( nId )
@@ -1270,7 +1265,7 @@ FUNCTION wShow( nId )
 RETURN NIL
 
 /** The current window's own shadow attribute (-1 none); returns the old one. */
-FUNCTION wShadow( nAttr )
+FUNCTION cui_wShadow( nAttr )
     LOCAL hWin := ht_winGet( s_nCurrent ), nOld
     IF hWin == NIL .OR. s_nCurrent == 0
         RETURN -1
@@ -1281,14 +1276,9 @@ FUNCTION wShadow( nAttr )
     ENDIF
 RETURN nOld
 
-/** Window level (CT: normal / top / bottom) - all windows are one level here. */
-FUNCTION wLevel( nLevel )
-    HB_SYMBOL_UNUSED( nLevel )
-RETURN 0
-
 /** The window handles from the bottom up as a string of Chr( nId ); the
  *  desktop (0) only when it is selected. */
-FUNCTION wList()
+FUNCTION cui_wList()
     LOCAL cList := "", nId
     FOR EACH nId IN s_aZOrder
         IF nId != 0 .AND. ht_winGet( nId ) != NIL
@@ -1300,11 +1290,8 @@ FUNCTION wList()
     ENDIF
 RETURN cList
 
-FUNCTION _wStack()
-RETURN wList()
-
 /** Gives the current window another handle; returns it, -1 when taken. */
-FUNCTION wAlias( nNew )
+FUNCTION cui_wAlias( nNew )
     LOCAL hWin := ht_winGet( s_nCurrent ), i
     IF ! HB_ISNUMERIC( nNew )
         RETURN s_nCurrent
@@ -1321,37 +1308,6 @@ FUNCTION wAlias( nNew )
     s_nCurrent := nNew
     s_nNextId := Max( s_nNextId, nNew + 1 )
 RETURN nNew
-
-/** CT move mode (windows movable by keys): kept, returns the old value. */
-FUNCTION wSetMove( lMove )
-    LOCAL lOld := s_lMoveMode
-    IF HB_ISLOGICAL( lMove )
-        s_lMoveMode := lMove
-    ENDIF
-RETURN lOld
-
-/** CT move step (rows, columns): kept, returns 0. */
-FUNCTION wStep( nRows, nCols )
-    IF HB_ISNUMERIC( nRows ) .AND. HB_ISNUMERIC( nCols ) .AND. nRows >= 1 .AND. nCols >= 1
-        s_aStep := { nRows, nCols }
-        RETURN 0
-    ENDIF
-RETURN -1
-
-/** CT's key that moves windows: kept, returns the old one. */
-FUNCTION ctwLastKey( nKey )
-    LOCAL nOld := s_nCtwKey
-    IF HB_ISNUMERIC( nKey )
-        s_nCtwKey := nKey
-    ENDIF
-RETURN nOld
-
-/** MaxRow() / MaxCol() of the current window, or of the screen (lScreen). */
-FUNCTION hbct_MaxRow( lScreen )
-RETURN IIF( hb_defaultValue( lScreen, .F. ), ht_ScreenMaxRow(), MaxRow() )
-
-FUNCTION hbct_MaxCol( lScreen )
-RETURN IIF( hb_defaultValue( lScreen, .F. ), ht_ScreenMaxCol(), MaxCol() )
 
 /** Captures window chrome for the compose stack (winImage only; shadow is live). */
 FUNCTION ht_winCapture( nId )

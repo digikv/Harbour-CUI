@@ -59,8 +59,8 @@ PROTECTED:
     METHOD paintTopLevelWindow()
     METHOD paintWidget()
     METHOD forwardToGrab( eventMouse )
-    METHOD setClearA( clearA ) INLINE ::FclearA := clearA
-    METHOD setClearB( clearB ) INLINE ::FclearB := clearB
+    METHOD cui_setClearA( clearA ) INLINE ::FclearA := clearA
+    METHOD cui_setClearB( clearB ) INLINE ::FclearB := clearB
     METHOD SetColor( color ) INLINE ::Fcolor := color
     METHOD setShadow( shadow ) INLINE ::Fshadow := shadow
     METHOD setWindowId( windowId )
@@ -246,7 +246,7 @@ METHOD PROCEDURE destroy() CLASS HTWidget
     /* close window if this is a top-level window */
     IF ::FwindowId != NIL
         HTApplication():removeTopLevelWindow( ::FwindowId )
-        WClose( ::FwindowId )
+        cui_WClose( ::FwindowId )
         ::FwindowId := NIL
     ENDIF
 
@@ -529,7 +529,7 @@ METHOD PROCEDURE focusInEvent( eventFocus ) CLASS HTWidget
     IF ::FwindowId != NIL
         /* bring window to the front and make it the keyboard target */
         ::raise()
-        wSelect( ::FwindowId, .F. )
+        cui_wSelect( ::FwindowId, .F. )
     ENDIF
 
     /* auto-focus first focusable child if none focused */
@@ -1105,10 +1105,10 @@ METHOD PROCEDURE moveEvent( moveEvent ) CLASS HTWidget
 
     IF ::FwindowId != NIL
         /* top-level window: physically move the window (wMove is row, col) */
-        wSelect( ::FwindowId, .F. )
-        wMove( pos:y, pos:x )
-        ::Fy := wRow()
-        ::Fx := wCol()
+        cui_wSelect( ::FwindowId, .F. )
+        cui_wMove( pos:y, pos:x )
+        ::Fy := cui_wRow()
+        ::Fx := cui_wCol()
     ELSE
         /* child widget: just store position (x=col, y=row). */
         ::Fx := pos:x
@@ -1250,23 +1250,23 @@ METHOD PROCEDURE paintTopLevelWindow() CLASS HTWidget
             ENDIF
         ENDIF
 
-        wSetShadow( ::Fshadow )
+        cui_wSetShadow( ::Fshadow )
         /* deactivate viewport so SaveScreen in wOpen is truly absolute */
         HT_SETVIEWPORT( 0, 0, -1, 0 )
-        SetClearA( ::color )
-        SetClearB( _WIDGET_CHAR )
-        ::setWindowId( wOpen( ::Fy, ::Fx, ::Fy + ::Fheight - 1, ::Fx + ::Fwidth - 1, .T. ) )
+        cui_SetClearA( ::color )
+        cui_SetClearB( _WIDGET_CHAR )
+        ::setWindowId( cui_wOpen( ::Fy, ::Fx, ::Fy + ::Fheight - 1, ::Fx + ::Fwidth - 1, .T. ) )
 
         ::drawCuiChrome()
-        wFormat()
+        cui_wFormat()
 
     ELSE
         /* repaint: select the existing window and redraw chrome */
-        wSelect( ::FwindowId, .F. )
+        cui_wSelect( ::FwindowId, .F. )
         ht_winApplyRect( ::FwindowId, ::Fy, ::Fx, ::Fy + ::Fheight - 1, ::Fx + ::Fwidth - 1 )
-        wFormat()
+        cui_wFormat()
         ::drawCuiChrome()
-        wFormat()
+        cui_wFormat()
     ENDIF
 
 RETURN
@@ -1303,7 +1303,7 @@ METHOD FUNCTION pushChildViewport( child ) CLASS HTWidget
 
     /* ensure we are in the right CT window */
     IF ::FwindowId != NIL
-        wSelect( ::FwindowId, .F. )
+        cui_wSelect( ::FwindowId, .F. )
     ENDIF
 
     /*
@@ -1366,13 +1366,13 @@ METHOD PROCEDURE repaintChild( child ) CLASS HTWidget
            Restore the previous selection afterwards — the selected window is
            the keyboard target, and repainting e.g. a status bar in another
            window must not steal it. */
-        nOldWin := wSelect()
+        nOldWin := cui_wSelect()
         DispBegin()   /* show the child's finished look in one screen update */
         /* a window covered by others paints on its own layer, not over them,
            and the layer is recaptured so moves don't show stale content */
         aPaint := ht_winPaintBegin( ::FwindowId )
-        wSelect( ::FwindowId, .F. )
-        wFormat()
+        cui_wSelect( ::FwindowId, .F. )
+        cui_wFormat()
         nPushed := 0
         lOk := .T.
         FOR i := Len( aChain ) TO 1 STEP -1
@@ -1394,7 +1394,7 @@ METHOD PROCEDURE repaintChild( child ) CLASS HTWidget
         NEXT
         ht_winPaintEnd( ::FwindowId, aPaint, .F. )
         DispEnd()
-        wSelect( nOldWin, .F. )
+        cui_wSelect( nOldWin, .F. )
     ELSE
         /* container widget (no CT window): the window above it paints the
            child through the whole viewport chain */

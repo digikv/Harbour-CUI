@@ -41,7 +41,7 @@ Unlike modern GUIs that rely on an OS window manager for every control or dialog
 * **Layered Off-Screen Painting:** Each window maintains its own `SaveScreen` buffer. A window obscured by other windows paints strictly into its own buffer and never bleeds through windows above it.
 * **Z-Order Compositing:** When windows move, resize, raise, minimize, or maximize, the window manager recomposes the visible stack from bottom to top, dynamically recalculating drop shadows along the way.
 * **Flicker-Free Updates:** Repaints are wrapped in `DispBegin()` / `DispEnd()` blocks. Focus transitions repaint only the previously focused and newly focused widgets rather than invalidating the entire screen.
-* **Viewport Coordinate Remapping:** Through `wFormat()` and viewport translation (`src/HTWindow/`), child widgets always paint using simple local `(0, 0)` coordinates regardless of where their parent window sits on the screen.
+* **Viewport Coordinate Remapping:** Through `cui_wFormat()` and viewport translation (`src/HTWindow/`), child widgets always paint using simple local `(0, 0)` coordinates regardless of where their parent window sits on the screen.
 
 ---
 

@@ -165,7 +165,7 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTComboBox
             /* reselect parent window after painting dropdown */
             parent := ::parent()
             IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-                wSelect( ht_cmbWindowId( self ), .F. )
+                cui_wSelect( ht_cmbWindowId( self ), .F. )
                 parent:repaintChild( self )
             ENDIF
         ELSE
@@ -254,14 +254,14 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
     IF aOff == NIL
         aOff := { 1 + ::Fy, ::Fx }
     ENDIF
-    nDropTop    := wRow() + aOff[ 1 ]
-    nDropLeft   := wCol() + aOff[ 2 ]
+    nDropTop    := cui_wRow() + aOff[ 1 ]
+    nDropLeft   := cui_wCol() + aOff[ 2 ]
     nDropBottom := nDropTop + nDropRows - 1
     nDropRight  := nDropLeft + ::Fwidth - 1
 
     /* if not enough room below, open above */
     IF nDropBottom > MaxRow()
-        nDropTop    := wRow() + aOff[ 1 ] - nDropRows
+        nDropTop    := cui_wRow() + aOff[ 1 ] - nDropRows
         nDropBottom := nDropTop + nDropRows - 1
     ENDIF
 
@@ -272,9 +272,9 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
         ::FdropTopIndex := 1
     ENDIF
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FdropWinId := wOpen( nDropTop, nDropLeft, nDropBottom, nDropRight, .T. )
-    wSetShadow( nOldShadow )
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FdropWinId := cui_wOpen( nDropTop, nDropLeft, nDropBottom, nDropRight, .T. )
+    cui_wSetShadow( nOldShadow )
 
     ::paintDropdown()
 
@@ -285,7 +285,7 @@ METHOD PROCEDURE showPopup() CLASS HTComboBox
      * through the main window -> focused child (this combobox) */
     parent := ::parent()
     IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-        wSelect( ht_cmbWindowId( self ), .F. )
+        cui_wSelect( ht_cmbWindowId( self ), .F. )
         parent:repaintChild( self )
     ENDIF
 
@@ -297,7 +297,7 @@ METHOD PROCEDURE hidePopup() CLASS HTComboBox
     LOCAL parent
 
     IF ::FdropWinId != NIL
-        wClose( ::FdropWinId )
+        cui_wClose( ::FdropWinId )
         ::FdropWinId := NIL
     ENDIF
 
@@ -306,7 +306,7 @@ METHOD PROCEDURE hidePopup() CLASS HTComboBox
     /* reselect parent window */
     parent := ::parent()
     IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-        wSelect( ht_cmbWindowId( self ), .F. )
+        cui_wSelect( ht_cmbWindowId( self ), .F. )
     ENDIF
 
 RETURN
@@ -321,7 +321,7 @@ METHOD PROCEDURE paintDropdown() CLASS HTComboBox
         RETURN
     ENDIF
 
-    wSelect( ::FdropWinId, .T. )
+    cui_wSelect( ::FdropWinId, .T. )
 
     nMaxRow := MaxRow()
     nMaxCol := MaxCol()
@@ -373,7 +373,7 @@ METHOD PROCEDURE dropdownLoop() CLASS HTComboBox
                 nClickWin := ht_windowAtMousePos()
                 IF nClickWin = ::FdropWinId
                     /* click inside dropdown: select item at mouse row */
-                    wSelect( ::FdropWinId, .F. )
+                    cui_wSelect( ::FdropWinId, .F. )
                     nRow := mRow()
                     IF nRow >= 0 .AND. nRow <= MaxRow()
                         ::FcurrentIndex := ::FdropTopIndex + nRow

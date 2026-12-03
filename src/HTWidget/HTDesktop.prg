@@ -35,16 +35,16 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTDesktop
 
     LOCAL nRow
 
-    ctWInit()
+    cui_ctWInit()
 
-    wSelect( 0 )
+    cui_wSelect( 0 )
 
     paintEvent:accept()
-    wBoard()
-    wMode( .f., .f., .f., .f. )
-    wSetShadow( ::Fshadow )
-    SetClearA( ::FclearA )
-    SetClearB( " " )
+    cui_wBoard()
+    cui_wMode( .f., .f., .f., .f. )
+    cui_wSetShadow( ::Fshadow )
+    cui_SetClearA( ::FclearA )
+    cui_SetClearB( " " )
 
     /* fill with real screen size — never viewport MaxRow/MaxCol */
     ::Fwidth  := ht_ScreenMaxCol() + 1
@@ -57,7 +57,7 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTDesktop
     ::FisVisible := .T.
     ::setWindowId( 0 )
 
-    wBoard( NIL, NIL, NIL, NIL )
+    cui_wBoard( NIL, NIL, NIL, NIL )
 
     ::paintWidget()
 

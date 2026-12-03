@@ -28,7 +28,7 @@
  * - Integrated label with auto-calculated widths
  * - Password mode (hide property — displays asterisks)
  * - Theme-aware colors via HTTheme()
- * - Viewport painting via wFormat() coordinate isolation
+ * - Viewport painting via cui_wFormat() coordinate isolation
  * - onChange callback on each keystroke modification
  * - Help line text for status bar
  *

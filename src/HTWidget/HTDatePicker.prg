@@ -339,16 +339,16 @@ METHOD PROCEDURE openWindow() CLASS HTDatePicker
     IF oWin == NIL .OR. aOff == NIL .OR. ::FwinId != NIL
         RETURN
     ENDIF
-    wSelect( oWin:windowId, .F. )
-    nTop := wRow() + aOff[ 1 ] + 1
-    nLeft := wCol() + aOff[ 2 ]
+    cui_wSelect( oWin:windowId, .F. )
+    nTop := cui_wRow() + aOff[ 1 ] + 1
+    nLeft := cui_wCol() + aOff[ 2 ]
     IF nTop + _DP_H - 1 > ht_ScreenMaxRow()
-        nTop := Max( 0, wRow() + aOff[ 1 ] - _DP_H )
+        nTop := Max( 0, cui_wRow() + aOff[ 1 ] - _DP_H )
     ENDIF
     nLeft := Max( 0, Min( nLeft, ht_ScreenMaxCol() + 1 - _DP_W ) )
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FwinId := wOpen( nTop, nLeft, nTop + _DP_H - 1, nLeft + _DP_W - 1, .T. )
-    wSetShadow( nOldShadow )
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FwinId := cui_wOpen( nTop, nLeft, nTop + _DP_H - 1, nLeft + _DP_W - 1, .T. )
+    cui_wSetShadow( nOldShadow )
     ::paintCalendar()
 
 RETURN
@@ -358,11 +358,11 @@ METHOD PROCEDURE closeWindow() CLASS HTDatePicker
     LOCAL oWin
 
     IF ::FwinId != NIL
-        wClose( ::FwinId )
+        cui_wClose( ::FwinId )
         ::FwinId := NIL
         oWin := ::topWindow()
         IF oWin != NIL
-            wSelect( oWin:windowId, .F. )
+            cui_wSelect( oWin:windowId, .F. )
         ENDIF
     ENDIF
 
@@ -377,7 +377,7 @@ METHOD PROCEDURE paintCalendar() CLASS HTDatePicker
     IF ::FwinId == NIL
         RETURN
     ENDIF
-    wSelect( ::FwinId, .T. )
+    cui_wSelect( ::FwinId, .T. )
     DispBox( 0, 0, _DP_H - 1, _DP_W - 1, Replicate( " ", 9 ), cN )
     DispBox( 0, 0, _DP_H - 1, _DP_W - 1, , cN )
 
@@ -415,7 +415,7 @@ METHOD PROCEDURE paintCalendar() CLASS HTDatePicker
 
     oWin := ::topWindow()
     IF oWin != NIL
-        wSelect( oWin:windowId, .F. )
+        cui_wSelect( oWin:windowId, .F. )
     ENDIF
 
 RETURN
@@ -474,12 +474,12 @@ METHOD PROCEDURE calendarLoop() CLASS HTDatePicker
             ENDIF
         ELSEIF event:className() == "HTMOUSEEVENT" .AND. event:nKey == K_LBUTTONDOWN
             IF ht_windowAtMousePos() == ::FwinId
-                wSelect( ::FwinId, .F. )
+                cui_wSelect( ::FwinId, .F. )
                 nRow := mRow()
                 nCol := mCol()
                 oWin := ::topWindow()
                 IF oWin != NIL
-                    wSelect( oWin:windowId, .F. )
+                    cui_wSelect( oWin:windowId, .F. )
                 ENDIF
                 ::calendarClick( nRow, nCol )
             ELSE

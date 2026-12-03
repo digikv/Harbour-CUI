@@ -95,7 +95,7 @@ METHOD FUNCTION choose( cTitle, cMessage, aButtons, nKind, nDefault ) CLASS HTMe
     LOCAL nTextW, nBtnW, nWinW, nWinH, nTop, nLeft, nWinId, nOldShadow
     LOCAL nBtnRow, nCol, nFocus, nResult, n, c, cLabel, nAmp
     LOCAL cWin, cTitleClr, cBadgeClr, cBadge, nTextCol
-    LOCAL event, nKey, nOldCursor := SetCursor( 0 ), nOldWin := wSelect()
+    LOCAL event, nKey, nOldCursor := SetCursor( 0 ), nOldWin := cui_wSelect()
     LOCAL nMaxText := Max( 20, Min( 72, ht_ScreenMaxCol() + 1 - 16 ) )
 
     /* toasts would take the clicks */
@@ -161,9 +161,9 @@ METHOD FUNCTION choose( cTitle, cMessage, aButtons, nKind, nDefault ) CLASS HTMe
         cBadge := "i"
     ENDSWITCH
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    nWinId := wOpen( nTop, nLeft, nTop + nWinH - 1, nLeft + nWinW - 1, .F. )
-    wSetShadow( nOldShadow )
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    nWinId := cui_wOpen( nTop, nLeft, nTop + nWinH - 1, nLeft + nWinW - 1, .F. )
+    cui_wSetShadow( nOldShadow )
 
     /* title bar and body */
     DispOutAt( 0, 0, " " + ht_cellPadR( cTitle, nWinW - 1 ), cTitleClr )
@@ -221,11 +221,11 @@ METHOD FUNCTION choose( cTitle, cMessage, aButtons, nKind, nDefault ) CLASS HTMe
                 ENDIF
             ENDCASE
             IF nResult < 0
-                wSelect( nWinId, .F. )
+                cui_wSelect( nWinId, .F. )
                 ht_msgButtons( nBtnRow, aBtn, aPos, nFocus )
             ENDIF
         ELSEIF event:className() == "HTMOUSEEVENT" .AND. event:nKey == K_LBUTTONDOWN
-            wSelect( nWinId, .F. )
+            cui_wSelect( nWinId, .F. )
             IF mRow() == nBtnRow
                 FOR n := 1 TO Len( aPos )
                     IF mCol() >= aPos[ n ][ 1 ] .AND. mCol() < aPos[ n ][ 1 ] + aPos[ n ][ 2 ]
@@ -237,9 +237,9 @@ METHOD FUNCTION choose( cTitle, cMessage, aButtons, nKind, nDefault ) CLASS HTMe
         ENDIF
     ENDDO
 
-    wClose( nWinId )
+    cui_wClose( nWinId )
     IF nOldWin > 0
-        wSelect( nOldWin, .F. )
+        cui_wSelect( nOldWin, .F. )
     ENDIF
     SetCursor( nOldCursor )
     HTApplication():syncCursor()

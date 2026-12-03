@@ -1584,7 +1584,7 @@ STATIC PROCEDURE ActivateCurrent()
         oWin := s_aAreas[ s_nArea ][ AR_WIN ]
         IF oWin:windowId != NIL
             oWin:raise()
-            wSelect( oWin:windowId, .F. )
+            cui_wSelect( oWin:windowId, .F. )
         ENDIF
     ENDIF
 
@@ -1597,7 +1597,7 @@ STATIC FUNCTION WindowKey( oWin, nKey )
     LOCAL lUsed
 
     SyncArea( oWin )
-    wSelect( s_oMain:windowId, .F. )
+    cui_wSelect( s_oMain:windowId, .F. )
     lUsed := s_oBar:handleKey( nKey )
     IF ! lUsed .AND. hb_HHasKey( s_hFKeys, nKey )
         Eval( s_hFKeys[ nKey ] )
@@ -1606,7 +1606,7 @@ STATIC FUNCTION WindowKey( oWin, nKey )
     IF ! s_oBar:isActive()
         IF AreaOfWin( oWin ) > 0 .AND. ! lUsed
             oWin:raise()
-            wSelect( oWin:windowId, .F. )
+            cui_wSelect( oWin:windowId, .F. )
         ELSE
             ActivateCurrent()
         ENDIF
@@ -1782,11 +1782,11 @@ RETURN nW
 
 STATIC PROCEDURE RepaintWindow( oWin )
 
-    LOCAL nWin := wSelect()
+    LOCAL nWin := cui_wSelect()
 
     IF oWin:windowId != NIL
         oWin:repaint()
-        wSelect( nWin, .F. )
+        cui_wSelect( nWin, .F. )
     ENDIF
 
 RETURN

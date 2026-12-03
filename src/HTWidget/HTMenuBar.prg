@@ -228,10 +228,10 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTMenuBar
 
     HB_SYMBOL_UNUSED( event )
 
-    wSelect( ::parent():windowId, .F. )
-    wFormat()
+    cui_wSelect( ::parent():windowId, .F. )
+    cui_wFormat()
     IF ::FnBarRow > 0
-        wFormat( ::FnBarRow, 0, 0, 0 )
+        cui_wFormat( ::FnBarRow, 0, 0, 0 )
     ENDIF
     DispOutAt( 0, 0, Space( ::parent():width ), HTTheme():getColor( HT_CLR_MENU_BAR ) )
     FOR EACH itm IN ::children
@@ -250,7 +250,7 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTMenuBar
             y += ht_strWidth( ht_menuPlain( itm:title ) ) + 2
         ENDIF
     NEXT
-    wFormat()
+    cui_wFormat()
 
 RETURN
 
@@ -604,8 +604,8 @@ METHOD PROCEDURE openMenu( nIndex ) CLASS HTMenuBar
     NEXT
     nMenuLeft++
 
-    nDropTop    := wRow() + ::FnBarRow + 1
-    nDropLeft   := wCol() + nMenuLeft
+    nDropTop    := cui_wRow() + ::FnBarRow + 1
+    nDropLeft   := cui_wCol() + nMenuLeft
     nDropBottom := nDropTop + Len( aItems ) + 1
     nDropRight  := nDropLeft + nMaxWidth
 
@@ -621,11 +621,11 @@ METHOD PROCEDURE openMenu( nIndex ) CLASS HTMenuBar
     nDropTop  := Max( nDropTop, 0 )
     nDropLeft := Max( nDropLeft, 0 )
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FdropWinId := wOpen( nDropTop, nDropLeft, nDropBottom, nDropRight, .T. )
-    wSetShadow( nOldShadow )
-    wBox( NIL, HTTheme():getColor( HT_CLR_MENU_ITEM ) )
-    wFormat()
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FdropWinId := cui_wOpen( nDropTop, nDropLeft, nDropBottom, nDropRight, .T. )
+    cui_wSetShadow( nOldShadow )
+    cui_wBox( NIL, HTTheme():getColor( HT_CLR_MENU_ITEM ) )
+    cui_wFormat()
     ::FdropRect := { nDropTop, nDropLeft, nDropBottom, nDropRight }
 
     /* every way in (Down, Enter, click, Left/Right) starts on the entry chosen
@@ -641,7 +641,7 @@ METHOD PROCEDURE closeMenu() CLASS HTMenuBar
     ::closeSubMenu()
 
     IF ::FdropWinId != NIL
-        wClose( ::FdropWinId )
+        cui_wClose( ::FdropWinId )
         ::FdropWinId := NIL
         ::FdropRect  := NIL
     ENDIF
@@ -703,11 +703,11 @@ METHOD PROCEDURE openSubMenu( lSelectFirst ) CLASS HTMenuBar
     nTop  := Max( nTop, 0 )
     nLeft := Max( nLeft, 0 )
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FsubWinId := wOpen( nTop, nLeft, nBottom, nRight, .T. )
-    wSetShadow( nOldShadow )
-    wBox( NIL, HTTheme():getColor( HT_CLR_MENU_ITEM ) )
-    wFormat()
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FsubWinId := cui_wOpen( nTop, nLeft, nBottom, nRight, .T. )
+    cui_wSetShadow( nOldShadow )
+    cui_wBox( NIL, HTTheme():getColor( HT_CLR_MENU_ITEM ) )
+    cui_wFormat()
 
     ::FsubMenu := oSub
     ::FsubRect := { nTop, nLeft, nBottom, nRight }
@@ -722,7 +722,7 @@ RETURN
 METHOD PROCEDURE closeSubMenu() CLASS HTMenuBar
 
     IF ::FsubWinId != NIL
-        wClose( ::FsubWinId )
+        cui_wClose( ::FsubWinId )
         ::FsubWinId := NIL
         ::FsubRect  := NIL
         ::FsubMenu  := NIL
@@ -761,9 +761,9 @@ METHOD PROCEDURE paintMenuWindow( oMenu, nWinId, nActive ) CLASS HTMenuBar
        its own layer instead of over the window above */
     aPaint := ht_winPaintBegin( nWinId )
 
-    wSelect( nWinId, .F. )
-    wFormat()
-    wFormat( 1, 1, 1, 1 )
+    cui_wSelect( nWinId, .F. )
+    cui_wFormat()
+    cui_wFormat( 1, 1, 1, 1 )
 
     nMaxCol := MaxCol()
 
@@ -789,7 +789,7 @@ METHOD PROCEDURE paintMenuWindow( oMenu, nWinId, nActive ) CLASS HTMenuBar
         nRow++
     NEXT
 
-    wFormat()
+    cui_wFormat()
 
     ht_winPaintEnd( nWinId, aPaint, .F. )
 
@@ -801,7 +801,7 @@ METHOD PROCEDURE reselectParent() CLASS HTMenuBar
     LOCAL parent := ::parent()
 
     IF parent != NIL .AND. parent:isDerivedFrom( "HTWidget" )
-        wSelect( parent:windowId, .F. )
+        cui_wSelect( parent:windowId, .F. )
     ENDIF
 
 RETURN
@@ -930,9 +930,9 @@ METHOD FUNCTION handleMouseClick( nAbsRow, nAbsCol ) CLASS HTMenuBar
     /* check if click is on the menu bar row — switch menus */
     parent := ::parent()
     IF parent != NIL
-        wSelect( parent:windowId, .F. )
-        nDropRow := nAbsRow - wRow()
-        nDropCol := nAbsCol - wCol()
+        cui_wSelect( parent:windowId, .F. )
+        nDropRow := nAbsRow - cui_wRow()
+        nDropCol := nAbsCol - cui_wCol()
         IF nDropRow = ::FnBarRow
             ::closeMenu()
             ::FactiveMenu := 0

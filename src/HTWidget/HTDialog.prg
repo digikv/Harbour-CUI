@@ -95,7 +95,7 @@ METHOD FUNCTION exec() CLASS HTDialog
     /* close the dialog window and unregister from top-level windows */
     IF ::FwindowId != NIL
         HTApplication():removeTopLevelWindow( ::FwindowId )
-        wClose( ::FwindowId )
+        cui_wClose( ::FwindowId )
         ::FwindowId := NIL
     ENDIF
 
@@ -234,10 +234,10 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTDialog
         /* delta = event mouse position - click offset */
         nDeltaRow := eventMouse:mouseRow - ::FposDown:y
         nDeltaCol := eventMouse:mouseCol - ::FposDown:x
-        wSelect( ::FwindowId, .F. )
-        wMove( wRow() + nDeltaRow, wCol() + nDeltaCol )
-        ::Fy := wRow()
-        ::Fx := wCol()
+        cui_wSelect( ::FwindowId, .F. )
+        cui_wMove( cui_wRow() + nDeltaRow, cui_wCol() + nDeltaCol )
+        ::Fy := cui_wRow()
+        ::Fx := cui_wCol()
         RETURN
     ENDIF
 

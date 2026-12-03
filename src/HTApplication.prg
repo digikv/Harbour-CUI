@@ -108,7 +108,7 @@ RETURN
  * @return HTWidget or NIL
  */
 METHOD FUNCTION activeWindow() CLASS HTApplication
-RETURN ::getTopLevelWindowFromWindowId( wSelect() )
+RETURN ::getTopLevelWindowFromWindowId( cui_wSelect() )
 
 /** Activates the next (nStep = 1) or previous (nStep = -1) floating window,
  * in creation order, wrapping around: brings it to the front and makes it
@@ -136,7 +136,7 @@ METHOD FUNCTION activateNextWindow( nStep ) CLASS HTApplication
 
     ASort( aIds )
 
-    nPos := AScan( aIds, wSelect() )
+    nPos := AScan( aIds, cui_wSelect() )
     IF nPos = 0
         /* active window is the shell (or none): start at either end */
         nPos := IIF( nStep > 0, 1, Len( aIds ) )
@@ -151,7 +151,7 @@ METHOD FUNCTION activateNextWindow( nStep ) CLASS HTApplication
 
     window := ::FtopLevelWindows[ aIds[ nPos ] ]
     window:raise()
-    wSelect( aIds[ nPos ], .F. )
+    cui_wSelect( aIds[ nPos ], .F. )
 
 RETURN .T.
 
@@ -205,7 +205,7 @@ METHOD FUNCTION exec() CLASS HTApplication
         result := 0
 
         /* paint desktop synchronously BEFORE processing queued events,
-         * so that ctWInit() and the desktop rendering happen first,
+         * so that cui_ctWInit() and the desktop rendering happen first,
          * before any user windows are created */
         ::Fdesktop:paintEvent( HTPaintEvent():new() )
 
@@ -242,9 +242,9 @@ METHOD FUNCTION exec() CLASS HTApplication
                     IF ! Empty( window )
                         /* recapture coords relative to the target window using
                            screen-absolute positions (immune to wFormat margin state) */
-                        wSelect( window:windowId, .F. )
-                        event:mouseRow := event:mouseAbsRow - wRow()
-                        event:mouseCol := event:mouseAbsCol - wCol()
+                        cui_wSelect( window:windowId, .F. )
+                        event:mouseRow := event:mouseAbsRow - cui_wRow()
+                        event:mouseCol := event:mouseAbsCol - cui_wCol()
                         window:addEvent( event )
                     ENDIF
                 ELSEIF event:key == K_CTRL_F6
@@ -348,13 +348,13 @@ RETURN NIL
  * paint time. Window positions and the stacking order stay as they are. */
 METHOD PROCEDURE repaintAll() CLASS HTApplication
 
-    LOCAL nOldWin := wSelect()
+    LOCAL nOldWin := cui_wSelect()
     LOCAL window, key
 
     DispBegin()
 
     IF ::Fdesktop != NIL
-        wSelect( 0 )
+        cui_wSelect( 0 )
         ::Fdesktop:paintEvent( HTPaintEvent():new() )
         ht_winCompose( 0 )   /* lay the windows back over the fresh desktop */
     ENDIF
@@ -367,7 +367,7 @@ METHOD PROCEDURE repaintAll() CLASS HTApplication
     NEXT
 
     DispEnd()
-    wSelect( nOldWin, .F. )
+    cui_wSelect( nOldWin, .F. )
 
 RETURN
 
@@ -458,7 +458,7 @@ RETURN NIL
 /*
  * wFormat viewport stack — push/pop pattern for nested viewports.
  *
- * CT's wFormat() is additive but wFormat() no-args resets ALL margins to (0,0,0,0),
+ * CT's cui_wFormat() is additive but cui_wFormat() no-args resets ALL margins to (0,0,0,0),
  * destroying any parent viewport. These functions provide proper push/pop semantics:
  *   ht_wFormatPush(t,l,b,r) — adds margins and saves them on a stack
  *   ht_wFormatPop()         — undoes the last push, restoring parent margins
@@ -474,7 +474,7 @@ RETURN NIL
  */
 FUNCTION ht_wFormatPush( nTop, nLeft, nBottom, nRight )
     AAdd( s_aFormatStack, { nTop, nLeft, nBottom, nRight } )
-    wFormat( nTop, nLeft, nBottom, nRight )
+    cui_wFormat( nTop, nLeft, nBottom, nRight )
 RETURN NIL
 
 /** Pops the last pushed margins, restoring the parent viewport.
@@ -487,7 +487,7 @@ FUNCTION ht_wFormatPop()
     IF Len( s_aFormatStack ) > 0
         aMargins := ATail( s_aFormatStack )
         ASize( s_aFormatStack, Len( s_aFormatStack ) - 1 )
-        wFormat( -aMargins[ 1 ], -aMargins[ 2 ], -aMargins[ 3 ], -aMargins[ 4 ] )
+        cui_wFormat( -aMargins[ 1 ], -aMargins[ 2 ], -aMargins[ 3 ], -aMargins[ 4 ] )
     ELSE
         ht_debugLog( "ht_wFormatPop() underflow — mismatched push/pop" )
     ENDIF

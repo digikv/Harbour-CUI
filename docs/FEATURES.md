@@ -22,7 +22,7 @@ The full description of the library; the short version is in the [README](../REA
 
 **Event system** — `HTEventLoop` with priority queue, mouse tracking, task scheduling. On Windows/gtwvt, mouse is driven by a Win32 WndProc subclass with coalesced `WM_MOUSEMOVE`. A widget that returns `.T.` from `mouseDragWanted()` (drawing, dragging) gets every mouse move and the button up while a button is held, also outside it. See [docs/EVENT_SYSTEM.md](EVENT_SYSTEM.md).
 
-**Viewport system** — `wFormat()` / viewport remapping in `src/HTWindow/` so child widgets paint in local coordinates.
+**Viewport system** — `cui_wFormat()` / viewport remapping in `src/HTWindow/` so child widgets paint in local coordinates.
 
 **Window stack** — overlapping SaveScreen windows composed in z-order over the desktop (`src/HTWindow/HTWinApi.prg`):
 

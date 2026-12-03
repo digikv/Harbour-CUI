@@ -6,14 +6,14 @@
 #include "hbtui.ch"
 
 /** CT-compatible: numeric attribute -> "fg/bg" color string. */
-FUNCTION NToColor( nColor )
+FUNCTION cui_NToColor( nColor )
     LOCAL nAttr := Int( Val( hb_NToC( hb_defaultValue( nColor, 0 ) ) ) )
     LOCAL nFg := hb_bitAnd( nAttr, 0x0F )
     LOCAL nBg := hb_bitAnd( hb_bitShift( nAttr, -4 ), 0x0F )
 RETURN hb_ntos( nFg ) + "/" + hb_ntos( nBg )
 
 /** CT-compatible: color string -> numeric attribute. */
-FUNCTION ColorToN( cColor )
+FUNCTION cui_ColorToN( cColor )
     LOCAL n := hb_ColorToN( hb_defaultValue( cColor, "N/N" ) )
 RETURN IIF( n < 0, 0, n )
 

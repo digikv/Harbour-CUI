@@ -120,13 +120,13 @@ METHOD FUNCTION popup( nRow, nCol ) CLASS HTContextMenu
     ENDIF
 
     /* remember current window to restore later */
-    nOldWindow := wSelect()
+    nOldWindow := cui_wSelect()
 
-    nOldShadow := wSetShadow( HT_SHADOW_ATTR )
-    ::FwinId := wOpen( nWinTop, nWinLeft, nWinBottom, nWinRight, .T. )
-    wSetShadow( nOldShadow )
-    wBox( NIL, HTTheme():getColor( HT_CLR_CTXMENU_NORMAL ) )
-    wFormat()
+    nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
+    ::FwinId := cui_wOpen( nWinTop, nWinLeft, nWinBottom, nWinRight, .T. )
+    cui_wSetShadow( nOldShadow )
+    cui_wBox( NIL, HTTheme():getColor( HT_CLR_CTXMENU_NORMAL ) )
+    cui_wFormat()
 
     /* auto-select first non-separator item */
     ::FactiveItem := 0
@@ -246,13 +246,13 @@ METHOD FUNCTION popup( nRow, nCol ) CLASS HTContextMenu
 
     /* close popup window */
     IF ::FwinId != NIL
-        wClose( ::FwinId )
+        cui_wClose( ::FwinId )
         ::FwinId := NIL
     ENDIF
 
     /* restore previous window selection */
     IF nOldWindow > 0
-        wSelect( nOldWindow, .F. )
+        cui_wSelect( nOldWindow, .F. )
     ENDIF
 
     /* trigger the selected action */
@@ -274,9 +274,9 @@ METHOD PROCEDURE paintPopup() CLASS HTContextMenu
         RETURN
     ENDIF
 
-    wSelect( ::FwinId, .T. )
-    wFormat()
-    wFormat( 1, 1, 1, 1 )
+    cui_wSelect( ::FwinId, .T. )
+    cui_wFormat()
+    cui_wFormat( 1, 1, 1, 1 )
 
     nMaxCol := MaxCol()
 
@@ -292,7 +292,7 @@ METHOD PROCEDURE paintPopup() CLASS HTContextMenu
         nRow++
     NEXT
 
-    wFormat()
+    cui_wFormat()
 
 RETURN
 
