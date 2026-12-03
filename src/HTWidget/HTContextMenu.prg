@@ -86,10 +86,13 @@ METHOD FUNCTION popup( nRow, nCol ) CLASS HTContextMenu
     LOCAL nWinTop, nWinLeft, nWinBottom, nWinRight
     LOCAL itm, nMouseRow, nClickItem, nIdx
     LOCAL lRunning, oResult, event
-    LOCAL nOldWindow, nOldShadow
+    LOCAL nOldWindow, nOldShadow, nWin
 
     nActions := Len( ::Factions )
-    IF nActions = 0
+    /* already open (a click that reached its widget again while this menu's loop
+       runs): not a second one inside it - both shared ::FwinId, and the first
+       one's window was never closed */
+    IF nActions = 0 .OR. ::FwinId != NIL
         RETURN NIL
     ENDIF
 
@@ -124,6 +127,7 @@ METHOD FUNCTION popup( nRow, nCol ) CLASS HTContextMenu
 
     nOldShadow := cui_wSetShadow( HT_SHADOW_ATTR )
     ::FwinId := cui_wOpen( nWinTop, nWinLeft, nWinBottom, nWinRight, .T. )
+    nWin := ::FwinId
     cui_wSetShadow( nOldShadow )
     cui_wBox( NIL, HTTheme():getColor( HT_CLR_CTXMENU_NORMAL ) )
     cui_wFormat()
@@ -245,10 +249,8 @@ METHOD FUNCTION popup( nRow, nCol ) CLASS HTContextMenu
     ENDDO
 
     /* close popup window */
-    IF ::FwinId != NIL
-        cui_wClose( ::FwinId )
-        ::FwinId := NIL
-    ENDIF
+    cui_wClose( nWin )
+    ::FwinId := NIL
 
     /* restore previous window selection */
     IF nOldWindow > 0
