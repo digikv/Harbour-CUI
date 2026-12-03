@@ -1,4 +1,4 @@
 -w3 -es2
 ../../hbcui.hbc
 {win}nebula.rc
-{unix}-lX11
+{unix&!android}-lX11

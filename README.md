@@ -154,11 +154,29 @@ cd samples\cedit      && build-gui
 cd samples\cuibuilder && build-gui
 ```
 
-The text mode programs stay as they are (the GUI objects go to `.hbmk\gui`). The `.bat` files
-find hbmk2 and gcc on the PATH (gcc also in `C:\msys64\mingw32`) and build the Harbour-CUI
-library when it is missing; `HBMK2` and `HBGUI` (the Harbour-GUI folder) point elsewhere. `samples\cbro\build-gui`
-takes the options of its `build.bat` (`letodb`, `commercial`, `update`). The same with hbmk2
-alone: add `..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -o<name>` to the usual command.
+The text mode programs stay as they are (the GUI objects go to `.hbmk\gui\<compiler>`).
+`HB_COMPILER` picks the compiler: `mingw` (default), `mingw64`, `msvc`, `msvc64`, or `android`:
+
+```bat
+set HB_COMPILER=msvc64
+build-gui hello
+```
+
+- `mingw` / `mingw64`: gcc of MSYS2 (`C:\msys64\mingw32` / `mingw64`), else from the PATH.
+- `msvc` / `msvc64`: no Visual Studio prompt needed; when `cl.exe` is not on the PATH the
+  `.bat` finds `vcvarsall.bat` (vswhere, or `VCVARS=...cvarsall.bat`) and calls it for x86 / x64.
+- `android`: `<name>.apk` (the tools: `gdit.apk`, `gnc.apk`, `guibuilder.apk`, `abro.apk`) by
+  Harbour-GUI's `tools\hbapk.hb` (NDK clang, arm64); the first time it also builds Harbour and
+  Harbour-CUI for Android. Needs the Android SDK with the NDK, a JDK and Harbour built from source;
+  contribs a program uses (cnc: hbtip, cbro: see its README) built for Android.
+
+Every `.bat` brings the Harbour-CUI library up to date first (it builds incrementally, so after a
+`git pull` only the changed sources are compiled; `build-gui all` in a tool's folder: everything
+again). `HBMK2` (default: `D:	ools\harbour-corein\win\<compiler>\hbmk2.exe`, else the PATH)
+and `HBGUI` (the Harbour-GUI folder) point elsewhere; all of this is in `samples\gui-env.bat`,
+which the `.bat` files share. `samples\cbrouild-gui` takes the options of its `build.bat`
+(`letodb`, `commercial`, `update`). The same with hbmk2 alone: add
+`..\..\..\Harbour-GUI\hbimgui.hbc -gtnul -o<name>` to the usual command.
 
 Linux: `build-gui.sh` next to each `.bat`, the same way (`cd samples && ./build-gui.sh`,
 `samples/cbro/build-gui.sh letodb`, ...); it needs `libx11-dev`.

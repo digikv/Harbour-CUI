@@ -30,4 +30,4 @@ cbgit.prg
 {!hb_ispath='../../../xlsx/XLSXClass.prg'}-prgflag=-DCBR_NO_XLSX
 hbziparc.hbc
 
-{unix}-lX11
+{unix&!android}-lX11

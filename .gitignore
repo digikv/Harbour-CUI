@@ -32,6 +32,9 @@ samples/cedit/hb_out.log
 # notes for Claude Code (kept locally only)
 CLAUDE.md
 *.apk
+# MSVC link by-products of the GUI programs (gdit.exe -> gdit.lib, gdit.exp)
+*.exp
+samples/*/g*.lib
 *.idsig
 
 # the go sample: its learned book and the games it keeps

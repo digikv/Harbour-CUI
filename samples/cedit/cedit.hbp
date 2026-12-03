@@ -16,4 +16,4 @@ cesyntax.prg
 cetabs.prg
 celarge.prg
 
-{unix}-lX11
+{unix&!android}-lX11

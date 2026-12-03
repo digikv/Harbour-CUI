@@ -46,8 +46,8 @@ sddsqlt3.hbc
 
 # LETO driver (LetoDBf, or LetoDB with -env:CBRO_LETODB=yes): only when its client
 # library (rddleto) is found, else CBro is built without LETO (Open from LetoDB Server
-# then says so). Looked for in lib/<platform>/letodbf | letodb here (MSVC: lib/win/msvc64 |
-# msvc/letodbf), then in C:\letodb\lib (MinGW)
+# then says so). Looked for in lib/<platform>/letodbf | letodb here (MinGW 32-bit: lib/win/letodbf |
+# letodb, then C:\letodb\lib; MinGW 64-bit: lib/win/mingw64/letodbf; MSVC: lib/win/msvc64 | msvc/letodbf)
 # Elsewhere: hbmk2 cbro.hbp -env:CBRO_LETO=yes -L<folder of the library>;
 # never: -env:CBRO_NOLETO=yes
 {!CBRO_NOLETO&!CBRO_LETODB&linux&hb_ispath='lib/linux/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
@@ -59,15 +59,18 @@ sddsqlt3.hbc
 {!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
 {!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-Llib/android/letodbf
 {!CBRO_NOLETO&android&hb_ispath='lib/android/letodbf/librddleto.a'}-lrddleto
-{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
-{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-Llib/win/letodbf
-{!CBRO_NOLETO&!CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodbf/librddleto.a'}-lrddleto
-{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-prgflag=-DCBRO_LETO
-{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-Llib/win/letodb
-{!CBRO_NOLETO&CBRO_LETODB&win&allgcc&hb_ispath='lib/win/letodb/librddleto.a'}-lrddleto
-{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-prgflag=-DCBRO_LETO
-{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-LC:/letodb/lib
-{!CBRO_NOLETO&win&allgcc&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&!CBRO_LETODB&mingw&hb_ispath='lib/win/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&mingw&hb_ispath='lib/win/letodbf/librddleto.a'}-Llib/win/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&mingw&hb_ispath='lib/win/letodbf/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&CBRO_LETODB&mingw&hb_ispath='lib/win/letodb/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&CBRO_LETODB&mingw&hb_ispath='lib/win/letodb/librddleto.a'}-Llib/win/letodb
+{!CBRO_NOLETO&CBRO_LETODB&mingw&hb_ispath='lib/win/letodb/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&mingw&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&mingw&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-LC:/letodb/lib
+{!CBRO_NOLETO&mingw&!hb_ispath='lib/win/letodbf/librddleto.a'&!hb_ispath='lib/win/letodb/librddleto.a'&hb_ispath='C:/letodb/lib/librddleto.a'}-lrddleto
+{!CBRO_NOLETO&!CBRO_LETODB&mingw64&hb_ispath='lib/win/mingw64/letodbf/librddleto.a'}-prgflag=-DCBRO_LETO
+{!CBRO_NOLETO&!CBRO_LETODB&mingw64&hb_ispath='lib/win/mingw64/letodbf/librddleto.a'}-Llib/win/mingw64/letodbf
+{!CBRO_NOLETO&!CBRO_LETODB&mingw64&hb_ispath='lib/win/mingw64/letodbf/librddleto.a'}-lrddleto
 {!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-prgflag=-DCBRO_LETO
 {!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-Llib/win/msvc64/letodbf
 {!CBRO_NOLETO&!CBRO_LETODB&msvc64&hb_ispath='lib/win/msvc64/letodbf/rddleto.lib'}-lrddleto

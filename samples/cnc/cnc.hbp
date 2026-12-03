@@ -20,4 +20,4 @@ cncnet.prg
 ../cedit/cebuffer.prg
 ../cedit/cesyntax.prg
 
-{unix}-lX11
+{unix&!android}-lX11
