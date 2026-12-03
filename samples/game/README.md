@@ -66,7 +66,7 @@ Ready to play, no build needed: **[Nebula Raid 1.0 release](https://github.com/d
 ### Build
 
 Make sure you have [Harbour](https://harbour.github.io) installed and the `Harbour-CUI` library built
-(`hbmk2 hbtui.hbp` in the repository root). Then, in `samples/game`:
+(`hbmk2 hbcui.hbp` in the repository root). Then, in `samples/game`:
 
 ```bash
 hbmk2 nebula.prg hbmk.hbm

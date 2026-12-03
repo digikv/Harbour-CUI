@@ -43,12 +43,12 @@ if errorlevel 1 (
 )
 
 rem the Harbour-CUI library, when it is not built yet
-if not exist ..\..\lib\win\mingw\libhbtui.a (
+if not exist ..\..\lib\win\mingw\libhbcui.a (
    echo === Harbour-CUI library
    pushd ..\..
-   "%HBMK2%" hbtui.hbp
+   "%HBMK2%" hbcui.hbp
    popd
-   if not exist ..\..\lib\win\mingw\libhbtui.a (
+   if not exist ..\..\lib\win\mingw\libhbcui.a (
       echo The library was not built - see the messages above.
       exit /b 1
    )

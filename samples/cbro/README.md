@@ -85,7 +85,7 @@ Libraries built with another Harbour version must be built again.
 
 ### What CBro links
 
-- Harbour-CUI: `hbtui.hbp` in the repository root (`../../hbtui.hbc`)
+- Harbour-CUI: `hbcui.hbp` in the repository root (`../../hbcui.hbc`)
 - Harbour contribs: hbmzip, hbziparc, hbmemio, rddsql, sddodbc, sddsqlt3 (with SQLite), on Windows also hbwin
 - the XLSX class: `../../../xlsx/XLSXClass.prg` (https://github.com/digikv/xlsx next to the
   repository - `build.bat` clones it when git is there, `build.bat update` pulls it); in another
@@ -112,7 +112,7 @@ Build switches (hbmk2 `-env:`):
    repository (`Harbour-CUI` and `xlsx` in one folder):
 
    ```
-   hbmk2 hbtui.hbp
+   hbmk2 hbcui.hbp
    ```
 
 3. LETO client libraries (once), written into CBro's `lib` folder - the LetoDBf / LetoDB source
@@ -158,7 +158,7 @@ Tested in WSL (Ubuntu 24.04) as root, Harbour in `/opt/harbour-core`.
    ```
    git clone <Harbour-CUI repository> ~/Harbour-CUI
    git clone https://github.com/digikv/xlsx ~/xlsx          (or copy XLSXClass.prg there)
-   cd ~/Harbour-CUI && hbmk2 hbtui.hbp
+   cd ~/Harbour-CUI && hbmk2 hbcui.hbp
    ```
 
    `samples/cbro` is not in the repository yet (git-ignored): copy it to `~/Harbour-CUI/samples/cbro`.

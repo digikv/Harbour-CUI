@@ -52,7 +52,7 @@ The tools are dual licensed: GPL-3+ or commercial.
 
 ```bash
 # Build the library
-hbmk2 hbtui.hbp
+hbmk2 hbcui.hbp
 
 # Build and run Hello World
 cd samples/hello && hbmk2 hello.prg hbmk.hbm && ./hello

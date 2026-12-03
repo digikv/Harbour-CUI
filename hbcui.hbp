@@ -3,7 +3,7 @@
 #
 
 # debug info (the Harbour debugger, Alt-D) only on request:
-#   hbmk2 hbtui.hbp -env:HBTUI_DEBUG=yes  - else every program carried the
+#   hbmk2 hbcui.hbp -env:HBTUI_DEBUG=yes  - else every program carried the
 #   debugger and Alt-D opened it
 {HBTUI_DEBUG}-b
 -w3 -es2 -gc3
@@ -11,7 +11,7 @@
 {allmsvc}-cflag=-D_CRT_SECURE_NO_WARNINGS
 -hblib
 -inc
--olib/${hb_plat}/${hb_comp}/hbtui
+-olib/${hb_plat}/${hb_comp}/hbcui
 
 -iinclude
 

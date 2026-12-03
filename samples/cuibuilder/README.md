@@ -46,7 +46,7 @@ keeps the GT the program chooses itself (`REQUEST HB_GT_xxx_DEFAULT`), as with h
 
 CuiBuilder builds with Harbour and a C compiler, so they must be on the computer (MinGW on
 Windows, gcc on Linux). For Harbour-CUI programs it also needs the Harbour-CUI library: a clone of
-this repository with the library built (`hbmk2 hbtui.hbp`); its folder goes into `Options -
+this repository with the library built (`hbmk2 hbcui.hbp`); its folder goes into `Options -
 Compilers and paths` (found by itself when CuiBuilder runs from `samples/cuibuilder`). The report
 designer uses `samples/shared/cbreport.prg` and the DOCX / XLSX classes (github.com/digikv/docx,
 /xlsx), the Git menu uses git.
@@ -217,7 +217,7 @@ id=hbtui
 path=D:\projekti\Harbour-CUI
 inc_path=D:\projekti\Harbour-CUI\include
 lib_path=D:\projekti\Harbour-CUI\lib\win\mingw
-libs=hbtui
+libs=hbcui
 gt=gtwvt
 
 [C_COMPILER]

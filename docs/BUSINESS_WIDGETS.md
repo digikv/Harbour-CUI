@@ -1,6 +1,6 @@
 # Šest vidžeta za poslovne ekrane
 
-Biblioteka ima šest klasa u `src/HTWidget/`. `hbtui.hbp` uzima `src/HTWidget/*.prg`, pa novi fajl ulazi u biblioteku sam. Boje se ne dodaju: `HT_CLR_MAX` ostaje 59, a vidžeti uzimaju postojeće kategorije (lista, okvir, meni, polje, browse). Time `test_theme` i ugrađene teme ostaju netaknute.
+Biblioteka ima šest klasa u `src/HTWidget/`. `hbcui.hbp` uzima `src/HTWidget/*.prg`, pa novi fajl ulazi u biblioteku sam. Boje se ne dodaju: `HT_CLR_MAX` ostaje 59, a vidžeti uzimaju postojeće kategorije (lista, okvir, meni, polje, browse). Time `test_theme` i ugrađene teme ostaju netaknute.
 
 Konstante: `HT_SPLIT_*`, `HT_MD_*`, `HT_PROP_*` u [include/hbtui.ch](../include/hbtui.ch).
 
@@ -98,4 +98,4 @@ Fajl [src/HTWidget/HTPropertyGrid.prg](../src/HTWidget/HTPropertyGrid.prg). Dve 
 
 - [samples/business/business.prg](../samples/business/business.prg): `HTMainWindow` sa vertikalnim spliterom (stablo | desna strana), horizontalnim spliterom (tagovi, osobine, markdown), paleta na Ctrl+P.
 - Testovi u `test_widgets.prg`: stablo, spliter (2 i 3 panela), markdown, tagovi, paleta, property grid.
-- Gradnja: `hbmk2 hbtui.hbp`; `cd tests && hbmk2 test_widgets.prg hbmk.hbm && test_widgets`; `cd samples/business && hbmk2 business.prg hbmk.hbm`.
+- Gradnja: `hbmk2 hbcui.hbp`; `cd tests && hbmk2 test_widgets.prg hbmk.hbm && test_widgets`; `cd samples/business && hbmk2 business.prg hbmk.hbm`.

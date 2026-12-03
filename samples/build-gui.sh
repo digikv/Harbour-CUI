@@ -38,9 +38,9 @@ if [ ! -f /usr/include/X11/Xlib.h ]; then
     exit 1
 fi
 
-if ! ls ../lib/linux/*/libhbtui.a >/dev/null 2>&1; then
+if ! ls ../lib/linux/*/libhbcui.a >/dev/null 2>&1; then
     echo "=== Harbour-CUI library"
-    ( cd .. && "$HBMK2" hbtui.hbp ) || { echo "The library was not built - see the messages above."; exit 1; }
+    ( cd .. && "$HBMK2" hbcui.hbp ) || { echo "The library was not built - see the messages above."; exit 1; }
 fi
 
 LIST="$*"

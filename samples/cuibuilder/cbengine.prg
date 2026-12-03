@@ -236,7 +236,7 @@ STATIC FUNCTION cb_SettingsEmpty()
     hSet[ "harbour" ] := cb_H( { "harbour_path" => "", "harbour_bin_path" => "", ;
                                           "harbour_include_path" => "", "def_flags" => "-n -q0 -w", "libs" => "" }, .F. )
     hSet[ "guilib" ] := cb_H( { "id" => "hbtui", "path" => "", "inc_path" => "", "lib_path" => "", ;
-                                         "libs" => "hbtui", "gt" => "" }, .F. )
+                                         "libs" => "hbcui", "gt" => "" }, .F. )
     hSet[ "comps" ] := {}
     hSet[ "view" ] := cb_H( { "theme" => "", "compiler" => "" }, .F. )
     hSet[ "reports" ] := cb_H( { "cbreport" => "", "docx" => "", "xlsx" => "", "zip_hbc" => "hbziparc.hbc" }, .F. )
@@ -836,7 +836,7 @@ STATIC PROCEDURE cb_HbpRead( oPF, hSet )
 
     oP:cFile := oPF:cFile
     oP:cDir := hb_FNameDir( oPF:cFile )
-    oP:lGuiLib := .F.                   /* an .hbp names hbtui.hbc itself */
+    oP:lGuiLib := .F.                   /* an .hbp names hbcui.hbc itself */
     oP:lMake := .T.
     AAdd( oPF:aProjects, oP )
     cb_HbmFile( oPF, oP, oPF:cFile, hSet, 0 )

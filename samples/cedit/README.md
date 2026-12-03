@@ -191,7 +191,7 @@ build
 ```
 
 `build.bat` finds MinGW in `C:\msys64\mingw32\bin` by itself, builds the Harbour-CUI library
-the first time (`..\..\lib\win\mingw\libhbtui.a`) and then CEdit. At the end it says
+the first time (`..\..\lib\win\mingw\libhbcui.a`) and then CEdit. At the end it says
 `Done: cedit.exe`. Run it:
 
 ```
@@ -251,7 +251,7 @@ anywhere.
 | `The C compiler gcc.exe was not found` | MSYS2 / MinGW is missing: step 1 (Windows) |
 | `git: command not found` | step 1 (`pacman -S git` in the MSYS2 window), or "Download ZIP" |
 | `The X11 development files are missing` | `sudo apt install libx11-dev`, then build Harbour again (`sudo make` in `/opt/harbour-core`) |
-| `cannot find -lhbtui` | the library is not built: `build all` |
+| `cannot find -lhbcui` | the library is not built: `build all` |
 | CEdit opens no window (Linux) | no desktop: CEdit needs X11 (a desktop session, WSLg, `ssh -X`); `echo $DISPLAY` must not be empty |
 | CEdit starts, but the letters are boxes (Linux) | `sudo apt install xfonts-base` |
 | `Error ... Message not found` when CEdit starts | the library is older than CEdit: `build all` |

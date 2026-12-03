@@ -8,7 +8,7 @@
 {win}cnc.rc
 -i../cedit
 
-../../hbtui.hbc
+../../hbcui.hbc
 {win}hbwin.hbc
 hbtip.hbc
 

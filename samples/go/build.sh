@@ -33,9 +33,9 @@ lib() {
 lib ../../../hbgo hbgo || exit 1
 lib ../../../hbnn hbnn || exit 1
 
-if [ -n "$ALL" ] || ! ls ../../lib/*/*/libhbtui.a >/dev/null 2>&1; then
+if [ -n "$ALL" ] || ! ls ../../lib/*/*/libhbcui.a >/dev/null 2>&1; then
    echo "=== Harbour-CUI library"
-   ( cd ../.. && "$HBMK2" hbtui.hbp ) || { echo "The Harbour-CUI library was not built - see the messages above."; exit 1; }
+   ( cd ../.. && "$HBMK2" hbcui.hbp ) || { echo "The Harbour-CUI library was not built - see the messages above."; exit 1; }
 fi
 
 echo "=== go"

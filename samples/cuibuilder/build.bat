@@ -29,11 +29,11 @@ set ARGS=%*
 set ALL=
 if /i "%1"=="all" set ALL=1
 if defined ALL set ARGS=%2 %3 %4 %5 %6
-if not defined ALL if exist ..\..\lib\win\mingw\libhbtui.a goto builder
+if not defined ALL if exist ..\..\lib\win\mingw\libhbcui.a goto builder
 
 echo === Harbour-CUI library
 pushd ..\..
-"%HBMK2%" hbtui.hbp
+"%HBMK2%" hbcui.hbp
 if errorlevel 1 (
    popd
    echo The library was not built - see the messages above.

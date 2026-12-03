@@ -26,10 +26,10 @@ The newest Harbour from https://github.com/harbour/core, built as its README des
 In the repository root:
 
 ```
-hbmk2 hbtui.hbp
+hbmk2 hbcui.hbp
 ```
 
-It writes `lib/<platform>/<compiler>/libhbtui.a`. The library needs only Harbour.
+It writes `lib/<platform>/<compiler>/libhbcui.a`. The library needs only Harbour.
 
 ## 3. A sample
 
@@ -38,7 +38,7 @@ cd samples/hello
 hbmk2 hello.prg hbmk.hbm
 ```
 
-All samples build like this (`hbmk.hbm` links the library with `../../hbtui.hbc`), except CBro,
+All samples build like this (`hbmk.hbm` links the library with `../../hbcui.hbc`), except CBro,
 which has its own project.
 
 ## 4. CBro (`samples/cbro`)
@@ -111,5 +111,5 @@ from the LetoDBf / LetoDB sources with their `rddleto.hbp` - see
 | `undefined reference to HB_FUN_WORKBOOK` (link) | the same: the XLSX class was not compiled in |
 | `cbro.exe` asks for `libsqlite3-0.dll` | the SQLite of MSYS2 was linked (as a DLL): Harbour's own SQLite was not built. Build it once - `hbmk2 sqlite3.hbp` in `<harbour>\contrib\3rd\sqlite3`, copy `libsqlite3.a` to `<harbour>\lib\win\mingw` - and build CBro again. `objdump -p cbro.exe \| findstr DLL` must list only Windows DLLs |
 | `cannot find -lrddleto` | the LETO client library is not in `samples/cbro/lib/<platform>/letodbf` (or `letodb`): build it as above |
-| `cannot find -lhbtui` | the library was not built (`hbmk2 hbtui.hbp` in the repository root), or with another compiler |
+| `cannot find -lhbcui` | the library was not built (`hbmk2 hbcui.hbp` in the repository root), or with another compiler |
 | boxes instead of Chinese / Japanese / Korean on Linux | the "Unifont Cell" X font: `tools/unifont-cell.sh` (see DEPENDENCIES.md) |

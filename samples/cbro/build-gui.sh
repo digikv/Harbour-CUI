@@ -53,9 +53,9 @@ if [ "$1" = "letodb" ]; then
     OPT="$OPT -env:CBRO_LETODB=yes"
     shift
 fi
-if [ $ALL = yes ] || ! ls ../../lib/linux/*/libhbtui.a >/dev/null 2>&1; then
+if [ $ALL = yes ] || ! ls ../../lib/linux/*/libhbcui.a >/dev/null 2>&1; then
     echo "=== Harbour-CUI library"
-    ( cd ../.. && "$HBMK2" hbtui.hbp ) || { echo "The library was not built - see the messages above."; exit 1; }
+    ( cd ../.. && "$HBMK2" hbcui.hbp ) || { echo "The library was not built - see the messages above."; exit 1; }
 fi
 
 mkdir -p .hbmk/gui/gbro

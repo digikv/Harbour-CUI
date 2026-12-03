@@ -10,7 +10,7 @@
 -ocbro
 {win}cbro.rc
 
-../../hbtui.hbc
+../../hbcui.hbc
 
 cbro.prg
 cbhelp.prg

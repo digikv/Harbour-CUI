@@ -7,4 +7,4 @@ Previous standalone CUI helpers from this repository before the
 - `cui.ch` — Application / GetList macros
 - `samples/` — earlier CUI demos
 
-Kept for reference only; the active library lives in `src/` and builds via `hbtui.hbp`.
+Kept for reference only; the active library lives in `src/` and builds via `hbcui.hbp`.

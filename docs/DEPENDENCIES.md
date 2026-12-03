@@ -3,12 +3,12 @@
 What the library, the samples and CBro need besides Harbour-CUI itself: libraries, other
 repositories, fonts and system packages. The library alone needs only Harbour.
 
-## The library (`hbtui.hbp`)
+## The library (`hbcui.hbp`)
 
 | What | Where it comes from | Notes |
 |---|---|---|
 | Harbour compiler and runtime | https://github.com/harbour/core | the newest build; on Windows 32-bit MinGW (`D:\tools\harbour-core\bin\win\mingw\hbmk2.exe`). Core only: no contribs, no `hbct` |
-| GT driver | part of Harbour | `gtwvt` on Windows, `gtxwc` on Linux (`hbtui.hbc` selects it); tests use `gtnul` / `gttrm` |
+| GT driver | part of Harbour | `gtwvt` on Windows, `gtxwc` on Linux (`hbcui.hbc` selects it); tests use `gtnul` / `gttrm` |
 | Windows system DLLs | Windows | user32, gdi32 (linked by Harbour anyway); `imm32.dll` (IME placement) is loaded at run time |
 | Xlib | Linux: `libx11-dev` | only for programs that call `ht_fontLoad()` / `ht_keyDown()` (`{unix}-lX11` in their `hbmk.hbm`, e.g. `samples/game`) |
 

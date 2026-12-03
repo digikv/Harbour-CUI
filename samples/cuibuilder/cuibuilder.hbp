@@ -9,7 +9,7 @@
 {win}cuibuilder.rc
 -i../cedit
 
-../../hbtui.hbc
+../../hbcui.hbc
 
 cuibuilder.prg
 cbengine.prg

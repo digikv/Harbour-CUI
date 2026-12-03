@@ -42,10 +42,10 @@ if defined MISSING (
 call :lib ..\..\..\hbgo hbgo || exit /b 1
 call :lib ..\..\..\hbnn hbnn || exit /b 1
 
-if not defined ALL if exist ..\..\lib\win\mingw\libhbtui.a goto go
+if not defined ALL if exist ..\..\lib\win\mingw\libhbcui.a goto go
 echo === Harbour-CUI library
 pushd ..\..
-"%HBMK2%" hbtui.hbp
+"%HBMK2%" hbcui.hbp
 if errorlevel 1 (
    popd
    echo The Harbour-CUI library was not built - see the messages above.

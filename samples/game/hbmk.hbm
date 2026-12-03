@@ -1,4 +1,4 @@
 -w3 -es2
-../../hbtui.hbc
+../../hbcui.hbc
 {win}nebula.rc
 {unix}-lX11

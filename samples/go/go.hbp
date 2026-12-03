@@ -3,7 +3,7 @@
 # build.bat / build.sh here do both checks and builds (README.md)
 -w3 -es2
 -ogo
-../../hbtui.hbc
+../../hbcui.hbc
 ../../../hbgo/hbgo.hbc
 ../../../hbnn/hbnn.hbc
 go.prg

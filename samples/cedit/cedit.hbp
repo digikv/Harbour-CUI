@@ -7,7 +7,7 @@
 -ocedit
 {win}cedit.rc
 
-../../hbtui.hbc
+../../hbcui.hbc
 
 cedit.prg
 htcodeedit.prg
