@@ -11,6 +11,11 @@
  * Pondering: while you think, the computer searches your position; your
  * move then takes it into that part of the tree (-noponder: it waits).
  *
+ * Board:  as large as the screen lets it - up to 8 columns and 4 rows an
+ *         intersection, the stones round shapes of half blocks (▀ ▄ ▌ ▐ █),
+ *         the last move ○, the cursor cyan, a hint green; 19x19 on a small
+ *         screen keeps a cell an intersection with ● stones.
+ *
  * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [-nonet] [-noponder]
  *            [-threads=n] [game.sgf]
  * Mouse:  click on an intersection plays there
@@ -624,14 +629,21 @@ PUBLIC:
 
     DATA FcurX INIT 5
     DATA FcurY INIT 5
+    DATA Fk INIT 1                  /* scale: an intersection every 2k columns and k rows */
+    DATA Fmx INIT 0                 /* wood left / right of the outer lines (columns) */
+    DATA Fmy INIT 0                 /* wood above / below them (rows) */
 
     CONSTRUCTOR new( parent )
 
     METHOD paintEvent( event )
+    METHOD paintSmall()
+    METHOD paintLarge()
     METHOD keyEvent( keyEvent )
     METHOD mouseEvent( eventMouse )
     METHOD fitSize()
     METHOD pointAt( nRow, nCol, nX, nY )
+    METHOD lineCol( x ) INLINE 3 + ::Fmx + ( x - 1 ) * 2 * ::Fk
+    METHOD lineRow( y ) INLINE 1 + ::Fmy + ( y - 1 ) * ::Fk
 
 ENDCLASS
 
@@ -643,11 +655,27 @@ METHOD new( parent ) CLASS HTGoBoard
 
 RETURN self
 
-/* two columns an intersection, coordinates around */
+/* as large as the screen lets it (the panel beside it keeps 30 columns):
+   2k columns and k rows an intersection, coordinates around */
 METHOD PROCEDURE fitSize() CLASS HTGoBoard
 
-    ::Fwidth := s_nSize * 2 + 5
-    ::Fheight := s_nSize + 2
+    LOCAL n := s_nSize, k, nMaxH := ht_ScreenMaxRow() - 3, nMaxW := ht_ScreenMaxCol() - 34
+
+    FOR k := 4 TO 1 STEP -1
+        ::Fk := k
+        ::Fmx := IIF( k == 1, 0, k )
+        ::Fmy := IIF( k == 1, 0, Max( 1, Int( k / 2 ) ) )
+        IF k == 1
+            ::Fwidth := n * 2 + 5
+            ::Fheight := n + 2
+        ELSE
+            ::Fwidth := ::lineCol( n ) + ::Fmx + 5
+            ::Fheight := ::lineRow( n ) + ::Fmy + 2
+        ENDIF
+        IF ::Fwidth <= nMaxW .AND. ::Fheight <= nMaxH
+            EXIT
+        ENDIF
+    NEXT
     ::FcurX := Min( ::FcurX, s_nSize )
     ::FcurY := Min( ::FcurY, s_nSize )
 
@@ -668,12 +696,22 @@ RETURN AScan( a, x ) > 0 .AND. AScan( a, y ) > 0
 
 METHOD PROCEDURE paintEvent( event ) CLASS HTGoBoard
 
+    HB_SYMBOL_UNUSED( event )
+    IF ::Fk == 1
+        ::paintSmall()
+    ELSE
+        ::paintLarge()
+    ENDIF
+
+RETURN
+
+/* the smallest board (19x19 on a small screen): a cell an intersection, the stones as ● */
+METHOD PROCEDURE paintSmall() CLASS HTGoBoard
+
     LOCAL n := s_nSize, cBoard := GO_BOARD( s_hGame ), aInfo := GO_INFO( s_hGame )
     LOCAL x, y, c, cLine, cColor, cWood := "N/GR", cBg, nOwn, cDead
     LOCAL cH := ht_glyph( 0x2500, "-" ), cStone := ht_glyph( 0x25CF, "O" ), cDot := ht_glyph( 0x00B7, "." )
     LOCAL lLast, cFill
-
-    HB_SYMBOL_UNUSED( event )
 
     /* the coordinates */
     cLine := "   "
@@ -724,6 +762,199 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTGoBoard
 
 RETURN
 
+/* a larger board: stones are round shapes of block characters. Every cell is
+   cut in four quarters (a quarter is about square: a cell is twice as high as
+   wide); a quarter belongs to the stone whose circle holds its centre, and the
+   cell shows the split - █ ▀ ▄ ▌ ▐ - closest to its quarters. Touching stones
+   share the cells between them (▀ of the upper one on the lower one's color) */
+METHOD PROCEDURE paintLarge() CLASS HTGoBoard
+
+    LOCAL n := s_nSize, k := ::Fk, cBoard := GO_BOARD( s_hGame ), aInfo := GO_INFO( s_hGame )
+    LOCAL cDead := IIF( s_lScoring .OR. s_lOver, hb_defaultValue( s_cDead, "" ), "" )
+    LOCAL aStone := Array( n * n ), nR2 := { 1, 2.0, 2.5, 3.3 }[ k ] ^ 2   /* stone radius in columns: a gap between stones from k = 3 */
+    LOCAL nC0 := ::lineCol( 1 ), nR0 := ::lineRow( 1 ), nC9 := ::lineCol( n ), nR9 := ::lineRow( n )
+    LOCAL nBottom := nR9 + ::Fmy, nRight := nC9 + ::Fmx
+    LOCAL lCursor := ::hasFocus() .AND. ! s_lOver, nCurRow := ::lineRow( ::FcurY ), nCurCol := ::lineCol( ::FcurX )
+    LOCAL x, y, p, nRow, nCol, a, cChar, cColor, cRun, cRunColor, nRunCol, nOwn, c, lPoint, cLine
+
+    /* the stones: 1 black, 2 white, 3 / 4 the same marked dead */
+    FOR p := 1 TO n * n
+        c := SubStr( cBoard, p, 1 )
+        aStone[ p ] := IIF( c == "X", 1, IIF( c == "O", 2, 0 ) )
+        IF aStone[ p ] > 0 .AND. SubStr( cDead, p, 1 ) == "x"
+            aStone[ p ] += 2
+        ENDIF
+    NEXT
+
+    /* the coordinates above and below */
+    cLine := Space( ::Fwidth )
+    FOR x := 1 TO n
+        cLine := Stuff( cLine, ::lineCol( x ) + 1, 1, SubStr( LETTERS, x, 1 ) )
+    NEXT
+    DispOutAt( 0, 0, cLine, "W+/N" )
+    DispOutAt( nBottom + 1, 0, cLine, "W+/N" )
+
+    FOR nRow := 1 TO nBottom
+        y := IIF( nRow >= nR0 .AND. nRow <= nR9 .AND. ( nRow - nR0 ) % k == 0, Int( ( nRow - nR0 ) / k ) + 1, 0 )
+        DispOutAt( nRow, 0, IIF( y > 0, PadL( hb_ntos( n + 1 - y ), 2 ) + " ", "   " ), "W+/N" )
+        DispOutAt( nRow, nRight + 1, PadR( IIF( y > 0, " " + hb_ntos( n + 1 - y ), "" ), ::Fwidth - nRight - 1 ), "W+/N" )
+        cRun := ""
+        cRunColor := ""
+        nRunCol := 3
+        FOR nCol := 3 TO nRight
+            a := GoCell( aStone, n, k, nR2, nCol - nC0, nRow - nR0 )
+            IF a[ 2 ] == 0 .AND. a[ 3 ] == 0
+                cChar := GoLineChar( nRow, nCol, nR0, nR9, nC0, nC9, k )
+                cColor := "N/GR"
+            ELSE
+                cChar := a[ 1 ]
+                cColor := GoColor( a[ 2 ] ) + "/" + IIF( a[ 3 ] == 0, "GR", GoBack( a[ 3 ] ) )
+            ENDIF
+            /* the intersection itself and its markers */
+            lPoint := y > 0 .AND. nCol >= nC0 .AND. nCol <= nC9 .AND. ( nCol - nC0 ) % ( 2 * k ) == 0
+            x := IIF( lPoint, Int( ( nCol - nC0 ) / ( 2 * k ) ) + 1, 0 )
+            p := IIF( lPoint, ( y - 1 ) * n + x, 0 )
+            IF lPoint .AND. aStone[ p ] > 0
+                c := GoBack( aStone[ p ] )
+                DO CASE
+                /* markers in the other stone color: the theme's palette may
+                   turn the bright colors into grays */
+                CASE lCursor .AND. nRow == nCurRow .AND. nCol == nCurCol
+                    cChar := " "
+                    cColor := "N/BG"
+                CASE aStone[ p ] > 2
+                    cChar := ht_glyph( 0x00D7, "x" )
+                    cColor := IIF( aStone[ p ] == 3, "W+", "N" ) + "/" + c
+                CASE aInfo[ 7 ] == x .AND. aInfo[ 8 ] == y
+                    cChar := ht_glyph( 0x25CB, "o" )
+                    cColor := IIF( aStone[ p ] == 1, "W+", "N" ) + "/" + c
+                ENDCASE
+            ELSEIF y > 0 .AND. Abs( nCol - nCurCol ) <= 1 .AND. nRow == nCurRow .AND. lCursor .AND. ;
+                   aStone[ ( y - 1 ) * n + ::FcurX ] == 0
+                cColor := "N/BG"
+            ELSEIF y > 0 .AND. s_aHint != NIL .AND. y == s_aHint[ 2 ] .AND. Abs( nCol - ::lineCol( s_aHint[ 1 ] ) ) <= 1
+                cColor := "W+/G"
+            ELSEIF lPoint .AND. ( s_lScoring .OR. s_lOver ) .AND. s_aOwner != NIL .AND. ! Empty( s_cDead )
+                nOwn := s_aOwner[ p ]
+                IF Abs( nOwn ) > 0.5
+                    /* territory */
+                    cChar := ht_glyph( 0x25A0, "#" )
+                    cColor := IIF( nOwn > 0, "N", "W+" ) + "/GR"
+                ENDIF
+            ENDIF
+            IF ! cColor == cRunColor
+                IF ! Empty( cRunColor )
+                    DispOutAt( nRow, nRunCol, cRun, cRunColor )
+                ENDIF
+                cRun := ""
+                cRunColor := cColor
+                nRunCol := nCol
+            ENDIF
+            cRun += cChar
+        NEXT
+        DispOutAt( nRow, nRunCol, cRun, cRunColor )
+    NEXT
+
+RETURN
+
+STATIC FUNCTION GoColor( nStone )
+RETURN { "N", "W+", "N+", "W" }[ nStone ]
+
+/* as a background: "+" brightens only the foreground, "*" the background */
+STATIC FUNCTION GoBack( nStone )
+RETURN { "N", "W*", "N*", "W" }[ nStone ]
+
+/* the stone (0 none) owning the quarter at gx, gy: board cells from the first
+   intersection, fractions inside a cell */
+STATIC FUNCTION GoQuarter( aStone, n, k, nR2, gx, gy )
+
+    LOCAL ix := Round( ( gx - 0.5 ) / ( 2 * k ), 0 ), iy := Round( ( gy - 0.5 ) / k, 0 ), dx, dy, c
+
+    IF ix < 0 .OR. iy < 0 .OR. ix >= n .OR. iy >= n
+        RETURN 0
+    ENDIF
+    IF ( c := aStone[ iy * n + ix + 1 ] ) == 0
+        RETURN 0
+    ENDIF
+    dx := gx - 0.5 - ix * 2 * k
+    dy := ( gy - 0.5 - iy * k ) * 2      /* rows are twice as high as columns are wide */
+
+RETURN IIF( dx * dx + dy * dy <= nR2, c, 0 )
+
+/* the cell at nCol, nRow (from the first intersection): { cChar, nFg, nBg },
+   stones 1..4, 0 = the wood (nFg = nBg = 0: a line or nothing) */
+STATIC FUNCTION GoCell( aStone, n, k, nR2, nCol, nRow )
+
+    LOCAL tl := GoQuarter( aStone, n, k, nR2, nCol + 0.25, nRow + 0.25 )
+    LOCAL tr := GoQuarter( aStone, n, k, nR2, nCol + 0.75, nRow + 0.25 )
+    LOCAL bl := GoQuarter( aStone, n, k, nR2, nCol + 0.25, nRow + 0.75 )
+    LOCAL br := GoQuarter( aStone, n, k, nR2, nCol + 0.75, nRow + 0.75 )
+    LOCAL aCnt := { 0, 0, 0, 0 }, nMost := 0, nUni := 0, nStones := 0, c, nCostU, nCostH, nCostV
+
+    IF tl == 0 .AND. tr == 0 .AND. bl == 0 .AND. br == 0
+        RETURN { "", 0, 0 }
+    ENDIF
+    /* one color for the whole cell: a stone wins a tie with the wood */
+    FOR EACH c IN { tl, tr, bl, br }
+        IF c > 0
+            nStones++
+            IF ++aCnt[ c ] > nMost
+                nMost := aCnt[ c ]
+                nUni := c
+            ENDIF
+        ENDIF
+    NEXT
+    IF nMost >= 2
+        nCostU := 4 - nMost
+    ELSE
+        nUni := 0
+        nCostU := nStones
+    ENDIF
+    nCostH := IIF( tl == tr, 0, 1 ) + IIF( bl == br, 0, 1 )      /* top / bottom half */
+    nCostV := IIF( tl == bl, 0, 1 ) + IIF( tr == br, 0, 1 )      /* left / right half */
+    DO CASE
+    CASE nCostU <= nCostH .AND. nCostU <= nCostV
+        RETURN IIF( nUni == 0, { "", 0, 0 }, { ht_glyph( 0x2588, "#" ), nUni, 0 } )
+    CASE nCostH <= nCostV
+        RETURN GoHalves( GoPair( tl, tr ), GoPair( bl, br ), 0x2580, 0x2584 )
+    ENDCASE
+
+RETURN GoHalves( GoPair( tl, bl ), GoPair( tr, br ), 0x258C, 0x2590 )
+
+/* two quarters as one half: a stone wins over the wood */
+STATIC FUNCTION GoPair( a, b )
+RETURN IIF( a == b, a, Max( a, b ) )
+
+/* a cell of two halves: nFirst = the upper / left half glyph, nSecond the other */
+STATIC FUNCTION GoHalves( a, b, nFirst, nSecond )
+
+    DO CASE
+    CASE a == b
+        RETURN IIF( a == 0, { "", 0, 0 }, { ht_glyph( 0x2588, "#" ), a, 0 } )
+    CASE b == 0
+        RETURN { ht_glyph( nFirst, "#" ), a, 0 }
+    CASE a == 0
+        RETURN { ht_glyph( nSecond, "#" ), b, 0 }
+    ENDCASE
+
+RETURN { ht_glyph( nFirst, "#" ), a, b }
+
+STATIC FUNCTION GoLineChar( nRow, nCol, nR0, nR9, nC0, nC9, k )
+
+    LOCAL lRow := nRow >= nR0 .AND. nRow <= nR9 .AND. ( nRow - nR0 ) % k == 0
+    LOCAL lCol := nCol >= nC0 .AND. nCol <= nC9 .AND. ( nCol - nC0 ) % ( 2 * k ) == 0
+
+    DO CASE
+    CASE lRow .AND. lCol
+        RETURN GridChar( ( nCol - nC0 ) / ( 2 * k ) + 1, ( nRow - nR0 ) / k + 1 )
+    CASE lRow .AND. nCol > nC0 .AND. nCol < nC9
+        RETURN ht_glyph( 0x2500, "-" )
+    CASE lCol .AND. nRow > nR0 .AND. nRow < nR9
+        RETURN ht_glyph( 0x2502, "|" )
+    ENDCASE
+
+RETURN " "
+
 STATIC FUNCTION GridChar( x, y )
 
     LOCAL n := s_nSize
@@ -747,13 +978,22 @@ RETURN ht_glyph( 0x253C, "+" )
 /* the intersection (1-based) under widget cell nRow, nCol */
 METHOD FUNCTION pointAt( nRow, nCol, nX, nY ) CLASS HTGoBoard
 
-    IF nRow < 1 .OR. nRow > s_nSize .OR. nCol < 3 .OR. nCol > 2 + s_nSize * 2
-        RETURN .F.
+    IF ::Fk == 1
+        IF nRow < 1 .OR. nRow > s_nSize .OR. nCol < 3 .OR. nCol > 2 + s_nSize * 2
+            RETURN .F.
+        ENDIF
+        nY := nRow
+        nX := Int( ( nCol - 3 ) / 2 ) + 1
+    ELSE
+        /* the nearest intersection: anywhere on its stone counts */
+        IF nRow < 1 .OR. nRow > ::lineRow( s_nSize ) + ::Fmy .OR. nCol < 3 .OR. nCol > ::lineCol( s_nSize ) + ::Fmx
+            RETURN .F.
+        ENDIF
+        nX := Round( ( nCol - ::lineCol( 1 ) ) / ( 2 * ::Fk ), 0 ) + 1
+        nY := Round( ( nRow - ::lineRow( 1 ) ) / ::Fk, 0 ) + 1
     ENDIF
-    nY := nRow
-    nX := Int( ( nCol - 3 ) / 2 ) + 1
 
-RETURN nX >= 1 .AND. nX <= s_nSize
+RETURN nX >= 1 .AND. nX <= s_nSize .AND. nY >= 1 .AND. nY <= s_nSize
 
 METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTGoBoard
 
