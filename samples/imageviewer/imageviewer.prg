@@ -141,7 +141,7 @@ STATIC PROCEDURE ShowStatus()
     ELSE
         s_oStatus:setSection( 1, hb_FNameNameExt( s_cFile ) + "  " + hb_ntos( aPic[ 1 ] ) + " x " + ;
                                  hb_ntos( aPic[ 2 ] ) + "  " + aModes[ s_oImg:scaleMode() + 1 ] + ;
-                                 IIF( ht_imageAvailable(), "", "  (no picture window: fallback text)" ) )
+                                 IIF( ht_imageAvailable() .OR. Upper( hb_gtVersion() ) == "HG", "", "  (no picture window: fallback text)" ) )
     ENDIF
 
 RETURN

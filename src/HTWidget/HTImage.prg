@@ -45,6 +45,7 @@ PROTECTED:
     DATA FnPicW INIT 0
     DATA FnPicH INIT 0
     DATA FnScale INIT HT_IMAGE_FIT
+    DATA FnVersion INIT 0       /* +1 whenever the pixels may change (GUI backends re-upload) */
 
 PUBLIC:
 
@@ -60,6 +61,9 @@ PUBLIC:
     METHOD setScaleMode( nMode )
     METHOD scaleMode() INLINE ::FnScale
     METHOD pictureSize() INLINE { ::FnPicW, ::FnPicH }
+    METHOD pixels( nPW, nPH )
+    METHOD version() INLINE ::FnVersion
+    METHOD isHidden() INLINE ::FlHidden
     METHOD refresh()
     METHOD hideImage()
     METHOD showImage()
@@ -102,6 +106,7 @@ METHOD PROCEDURE setImage( cRGB, nW, nH ) CLASS HTImage
         ::FcRGB := ""
         ::FnW := ::FnH := 0
     ENDIF
+    ::FnVersion++
     ::FlDirty := .F.
     ht_chartRepaint( self )
 
@@ -156,6 +161,7 @@ RETURN
 METHOD PROCEDURE setSource( bSource ) CLASS HTImage
 
     ::FbSource := IIF( HB_ISEVALITEM( bSource ), bSource, NIL )
+    ::FnVersion++
     ::FlDirty := .T.
     ht_chartRepaint( self )
 
@@ -164,6 +170,7 @@ RETURN
 /** The source is asked again (new data) on the next paint. */
 METHOD PROCEDURE refresh() CLASS HTImage
 
+    ::FnVersion++
     ::FlDirty := .T.
     ht_chartRepaint( self )
 
@@ -204,7 +211,7 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTImage
     LOCAL nRows := MaxRow() + 1
     LOCAL nCols := MaxCol() + 1
     LOCAL cColor := HTTheme():getColor( HT_CLR_WINDOW )
-    LOCAL aCell, nPW, nPH, cRGB, nRow
+    LOCAL aCell, nPW, nPH, nRow
 
     HB_SYMBOL_UNUSED( paintEvent )
 
@@ -222,17 +229,7 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTImage
     aCell := ht_cellSize()
     nPW := nCols * aCell[ 1 ]
     nPH := nRows * aCell[ 2 ]
-    IF ::FbSource != NIL .AND. nPW > 0 .AND. nPH > 0 .AND. ( ::FlDirty .OR. nPW != ::FnW .OR. nPH != ::FnH )
-        cRGB := Eval( ::FbSource, nPW, nPH )
-        IF HB_ISSTRING( cRGB ) .AND. hb_BLen( cRGB ) >= nPW * nPH * 3
-            ::FcRGB := cRGB
-            ::FnW := nPW
-            ::FnH := nPH
-        ELSE
-            ::FcRGB := ""
-        ENDIF
-        ::FlDirty := .F.
-    ENDIF
+    ::pixels( nPW, nPH )
     IF Empty( ::FcRGB )
         ht_imageHide( ::FnId )
     ELSE
@@ -241,8 +238,34 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTImage
 
 RETURN
 
-/** The window background of the theme as 0xRRGGBB (the GT palette), for the
- * margins of a fitted picture and transparent pixels; white without a palette. */
+/** The pixels for nPW x nPH: { cRGB, nW, nH } - the source asked only when the
+ * size or the data changed; setImage() pixels as they are. A GUI backend draws
+ * them itself (Harbour-GUI: a texture, re-uploaded when version() changes). */
+METHOD FUNCTION pixels( nPW, nPH ) CLASS HTImage
+
+    LOCAL cRGB
+
+    IF ::FbSource != NIL .AND. HB_ISNUMERIC( nPW ) .AND. HB_ISNUMERIC( nPH ) .AND. nPW > 0 .AND. nPH > 0 .AND. ;
+       ( ::FlDirty .OR. nPW != ::FnW .OR. nPH != ::FnH )
+        nPW := Int( nPW )
+        nPH := Int( nPH )
+        cRGB := Eval( ::FbSource, nPW, nPH )
+        IF HB_ISSTRING( cRGB ) .AND. hb_BLen( cRGB ) >= nPW * nPH * 3
+            ::FcRGB := cRGB
+        ELSE
+            ::FcRGB := ""
+        ENDIF
+        ::FnW := nPW
+        ::FnH := nPH
+        ::FlDirty := .F.
+        ::FnVersion++
+    ENDIF
+
+RETURN { ::FcRGB, ::FnW, ::FnH }
+
+/** The window background of the theme as 0xRRGGBB, for the margins of a
+ * fitted picture and transparent pixels: the GT palette (gtwvt, gtxwc), else
+ * the theme's own palette (Harbour-GUI draws with it); white without either. */
 FUNCTION ht_imageBackRGB()
 
     LOCAL aPal := hb_gtInfo( HB_GTI_PALETTE )
@@ -250,6 +273,9 @@ FUNCTION ht_imageBackRGB()
     LOCAL nBg := Int( nAttr / 16 ) % 16
     LOCAL nRef
 
+    IF ! HB_ISARRAY( aPal ) .OR. Len( aPal ) < 16
+        aPal := HTTheme():palette()
+    ENDIF
     IF HB_ISARRAY( aPal ) .AND. Len( aPal ) >= nBg + 1 .AND. HB_ISNUMERIC( aPal[ nBg + 1 ] )
         nRef := aPal[ nBg + 1 ]       /* COLORREF 0x00BBGGRR */
         RETURN hb_bitShift( hb_bitAnd( nRef, 0xFF ), 16 ) + hb_bitAnd( nRef, 0xFF00 ) + ;
