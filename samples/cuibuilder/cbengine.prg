@@ -522,6 +522,7 @@ CREATE CLASS CBProject
     VAR lGuiLib    INIT .T.       /* link the GUI library of [GUILIB] (Harbour-CUI) */
     VAR cGt        INIT ""        /* "" = the GT of [GUILIB] (gtwvt / gtxwc) */
     VAR cGui       INIT ""        /* "yes" / "no", "" = by the GT */
+    VAR lMT        INIT .F.       /* the multithreaded VM (hbvmmt), hwprj mt=yes, hbp -mt */
     VAR cLibs      INIT ""
     VAR cLibsPath  INIT ""
     VAR cIncPath   INIT ""
@@ -735,6 +736,7 @@ STATIC PROCEDURE cb_HwprjRead( oPF, hSet, lEdit )
             CASE "guilib"       ; oP:lGuiLib := ! Empty( cVal ) .AND. ! Lower( cVal ) $ "no|off" ; EXIT
             CASE "gtlib"        ; oP:cGt := cVal ; EXIT
             CASE "gui"          ; oP:cGui := cVal ; EXIT
+            CASE "mt"           ; oP:lMT := cb_IsYes( cVal ) ; EXIT
             CASE "libs"         ; oP:cLibs := cb_Join( oP:cLibs, cVal ) ; EXIT
             CASE "libspath"     ; oP:cLibsPath := cb_Join( oP:cLibsPath, cVal ) ; EXIT
             CASE "incpath"      ; oP:cIncPath := cb_Join( oP:cIncPath, cVal ) ; EXIT
@@ -803,6 +805,7 @@ FUNCTION cb_HwprjSave( oPF, cFile )
         cOut += IIF( oP:lGuiLib, "", "guilib=" + cEol )
         cOut += cb_Opt( "gtlib", oP:cGt )
         cOut += cb_Opt( "gui", oP:cGui )
+        cOut += IIF( oP:lMT, "mt=yes" + cEol, "" )
         cOut += cb_Opt( "libs", oP:cLibs )
         cOut += cb_Opt( "libspath", oP:cLibsPath )
         cOut += cb_Opt( "incpath", oP:cIncPath )
@@ -902,7 +905,11 @@ STATIC PROCEDURE cb_HbpWord( oPF, oP, cW, cDir, hSet, nDepth )
             oP:cGui := "yes"
         CASE cL == "-std" .OR. cL == "-cui"
             oP:cGui := "no"
-        CASE hb_AScan( { "-mt", "-st", "-shared", "-static", "-fullstatic", "-strip", "-strip-", "-trace", "-trace-", ;
+        CASE cL == "-mt"
+            oP:lMT := .T.
+        CASE cL == "-st"
+            oP:lMT := .F.
+        CASE hb_AScan( { "-shared", "-static", "-fullstatic", "-strip", "-strip-", "-trace", "-trace-", ;
                       "-quiet", "-quiet-", "-info", "-head=off", "-head=full", "-head=native", "-head=dep", "-cpp", ;
                       "-cpp-", "-debug", "-debug-", "-nulrdd", "-nulrdd-", "-run", "-run-", "-ignore", "-hbcmp", ;
                       "-hbcc", "-clean", "-optim", "-optim-", "-map", "-map-", "-warn=yes", "-warn=no", "-warn=max", ;
@@ -1366,7 +1373,8 @@ STATIC FUNCTION cb_BuildOne( oP, hSet, lClean, bOut, bStop )
     /* the flags of the compilers changed (-d..., -gc3, include folders, C flags): the objects
        are of the old flags - everything is compiled again (as -rebuild) */
     lAll := lClean .OR. ! oP:lMake
-    cSig := hHb[ "def_flags" ] + "|" + oP:cFlagsPrg + "|" + cHbIncs + "|" + cFlags + "|" + cFam
+    cSig := hHb[ "def_flags" ] + "|" + oP:cFlagsPrg + "|" + cHbIncs + "|" + cFlags + "|" + cFam + ;
+            IIF( oP:lMT, "|mt", "" )             /* mt=yes changed: built and linked again */
     IF ! lAll .AND. IIF( hb_FileExists( cObjDir + "_cbflags.txt" ), ! hb_MemoRead( cObjDir + "_cbflags.txt" ) == cSig, ;
                          Len( Directory( cObjDir + "*" + cb_FamDef( cFam, "obj" ) ) ) > 0 )     /* objects of unknown flags */
         Eval( bOut, "The flags of the compilers changed: everything is compiled again", CB_MSG_INFO )
@@ -1500,8 +1508,14 @@ STATIC FUNCTION cb_BuildOne( oP, hSet, lClean, bOut, bStop )
             NEXT
         ENDIF
         FOR EACH l IN cb_Words( hHb[ "libs" ] )
-            cLibs += " " + cb_LibArg( cFam, l, oP:cDir )
+            /* mt=yes: the multithreaded VM */
+            cLibs += " " + cb_LibArg( cFam, IIF( oP:lMT .AND. Lower( l ) == "hbvm", "hbvmmt", l ), oP:cDir )
         NEXT
+#ifndef __PLATFORM__WINDOWS
+        IF oP:lMT
+            cLibs += " " + cb_LibArg( cFam, "pthread", oP:cDir )
+        ENDIF
+#endif
         IF cFam $ "mingw|msvc"
             cLibs += " " + cb_LibArg( cFam, IIF( oP:isGui( hSet ), "hbmainwin", "hbmainstd" ), oP:cDir )
         ENDIF

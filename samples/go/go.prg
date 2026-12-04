@@ -6,8 +6,13 @@
  * thousands of quick games to the end from the position and chooses the
  * move that wins most often. It thinks in steps of a tenth of a second
  * (HTEventLoop():schedule), so the window stays alive and shows its estimate.
+ * Threads: the search runs on every processor (up to 8; hbgo's C threads,
+ * the program itself needs no -mt): a tree a thread, their counts summed.
+ * Pondering: while you think, the computer searches your position; your
+ * move then takes it into that part of the tree (-noponder: it waits).
  *
- * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [-nonet] [game.sgf]
+ * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [-nonet] [-noponder]
+ *            [-threads=n] [game.sgf]
  * Mouse:  click on an intersection plays there
  * Keys:   arrows move the cursor, Enter / Space play, P pass, U undo
  *         (your move and the computer's), H hint, R resign,
@@ -46,10 +51,12 @@ STATIC s_lOver := .F., s_cResult := ""
 STATIC s_cFile := ""
 STATIC s_lSaved := .T.                           /* the game is in games\ (or not worth it) */
 STATIC s_lNet := .F.                             /* the policy network is loaded */
+STATIC s_lPonder := .T., s_lPondering := .F., s_nPonderEnd
 
 PROCEDURE Main( ... )
 
     LOCAL app, oMenuBar, oMenu, oAct, nRows, nCols, cArg, cSgf := "", lNet := .T.
+    LOCAL nThreads := Min( hb_defaultValue( GO_SETUP( "cpus" ), 1 ), 8 )   /* NIL: an older hbgo */
 
     /* go [-white] [-9|-13|-19] [-easy|-hard] [game.sgf] */
     FOR EACH cArg IN hb_AParams()
@@ -64,6 +71,10 @@ PROCEDURE Main( ... )
             s_nLevel := 3
         CASE Lower( cArg ) == "-nonet"
             lNet := .F.
+        CASE Lower( cArg ) == "-noponder"
+            s_lPonder := .F.
+        CASE Lower( Left( cArg, 9 ) ) == "-threads="
+            nThreads := Max( 1, Val( SubStr( cArg, 10 ) ) )
         OTHERWISE
             cSgf := cArg
         ENDCASE
@@ -74,6 +85,7 @@ PROCEDURE Main( ... )
     nRows := ht_ScreenMaxRow() + 1
     nCols := ht_ScreenMaxCol() + 1
     GO_SEED( hb_MilliSeconds() )
+    GO_SETUP( "threads", nThreads )
 
     s_oMain := HTMainWindow():new()
     s_oMain:setWindowTitle( "Go" )
@@ -153,6 +165,7 @@ STATIC PROCEDURE NewGame()
     s_oBoard:FcurY := Int( ( s_nSize + 1 ) / 2 )
     Refresh()
     ComputerTurn()
+    StartPonder()
 
 RETURN
 
@@ -207,6 +220,7 @@ STATIC PROCEDURE AfterMove()
         StartScoring()
     ELSE
         ComputerTurn()
+        StartPonder()
     ENDIF
 
 RETURN
@@ -233,7 +247,9 @@ STATIC PROCEDURE ThinkStep()
     IF ! s_lThinking
         RETURN
     ENDIF
-    s_aThink := GO_THINK( s_hGame, 120, s_aThink == NIL )
+    /* .F.: the tree goes on - it followed the moves played, so what was
+       found while pondering counts */
+    s_aThink := GO_THINK( s_hGame, 120, .F. )
     IF hb_MilliSeconds() < s_nThinkEnd
         Refresh()
         HTEventLoop():schedule( {|| ThinkStep() }, 1 )
@@ -245,6 +261,7 @@ STATIC PROCEDURE ThinkStep()
         s_aHint := { a[ 2 ], a[ 3 ] }
         s_lHint := .F.
         Refresh()
+        StartPonder()
         RETURN
     ENDIF
     /* hopeless: resign (not in the first moves) */
@@ -264,6 +281,33 @@ STATIC PROCEDURE ThinkStep()
         GO_PLAY( s_hGame, 0, 0 )
     ENDIF
     AfterMove()
+
+RETURN
+
+/* pondering: while it is your turn the search goes on in your position, in
+   short steps (keys and the mouse stay quick), for a minute at most */
+STATIC PROCEDURE StartPonder()
+
+    IF s_lPonder .AND. ! s_lPondering .AND. ! s_lThinking .AND. ! s_lOver .AND. ! s_lScoring .AND. ;
+       ToMove() == s_nHuman
+        s_lPondering := .T.
+        s_nPonderEnd := hb_MilliSeconds() + 60000
+        HTEventLoop():schedule( {|| PonderStep() }, 200 )
+    ENDIF
+
+RETURN
+
+STATIC PROCEDURE PonderStep()
+
+    IF ! s_lPondering
+        RETURN
+    ENDIF
+    IF s_lThinking .OR. s_lOver .OR. s_lScoring .OR. ToMove() != s_nHuman .OR. hb_MilliSeconds() > s_nPonderEnd
+        s_lPondering := .F.
+        RETURN
+    ENDIF
+    GO_THINK( s_hGame, 60, .F. )
+    HTEventLoop():schedule( {|| PonderStep() }, 1 )
 
 RETURN
 
@@ -290,6 +334,7 @@ STATIC PROCEDURE Undo()
     ENDIF
     Refresh()
     ComputerTurn()
+    StartPonder()
 
 RETURN
 
@@ -514,6 +559,7 @@ STATIC PROCEDURE LoadSgf( cFile )
     /* you play the side to move */
     s_nHuman := ToMove()
     Refresh()
+    StartPonder()
 
 RETURN
 
@@ -814,7 +860,8 @@ METHOD PROCEDURE paintEvent( event ) CLASS HTGoInfo
         /* the computer's view: its chance to win, from its own side */
         nRate := a[ 4 ]
         DispOutAt( r++, 0, PadR( IIF( s_lThinking, "Thinking: ", "Last search: " ) + ;
-                                 hb_ntos( a[ 1 ] ) + " games", nW ), cWin )
+                                 hb_ntos( a[ 1 ] ) + " games" + ;
+                                 IIF( Len( a ) >= 6 .AND. a[ 6 ] > 1, ", " + hb_ntos( a[ 6 ] ) + " threads", "" ), nW ), cWin )
         DispOutAt( r++, 0, PadR( "Best " + MoveName( a[ 2 ], a[ 3 ] ) + ", " + ;
                                  IIF( s_lHint .OR. ( s_aHint != NIL ), "your", "its" ) + " chance " + ;
                                  hb_ntos( Round( nRate * 100, 0 ) ) + "%", nW ), cWin )

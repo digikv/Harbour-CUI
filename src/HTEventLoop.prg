@@ -15,10 +15,14 @@
  *   /* Schedule a task (Phase 2) */
  *   hTask := HTEventLoop():schedule( {|| RefreshData() }, 5000 )
  *   hTask:cancel()
+ *
+ *   /* Work in a thread (a program linked with -mt), the result in the UI thread */
+ *   HTEventLoop():runInThread( {|| Download() }, {| x, oErr | Show( x, oErr ) } )
  */
 
 #include "hbtui.ch"
 #include "inkey.ch"
+#include "hbthread.ch"
 
 SINGLETON CLASS HTEventLoop
 
@@ -41,6 +45,7 @@ PUBLIC:
     METHOD schedule( bTask, nDelayMs )
     METHOD scheduleRepeat( bTask, nIntervalMs )
     METHOD cancelTask( nTaskId )
+    METHOD runInThread( bWork, bDone, nPollMs )
 
     METHOD handleResize()
 
@@ -312,6 +317,71 @@ METHOD PROCEDURE cancelTask( nTaskId ) CLASS HTEventLoop
     NEXT
 
 RETURN
+
+/** Runs bWork in a thread of its own and, when it ends, bDone( xResult, oError )
+ * in this (the UI) thread, from the task queue - so while a dialog's loop runs too.
+ * The thread must not paint nor touch widgets: only the UI thread does. It sees the
+ * PUBLIC variables (HB_THREAD_INHERIT_PUBLIC) and starts with copies of the SETs,
+ * with its own work areas (open the tables again there). A runtime error ends the
+ * work: it comes to bDone as oError (xResult NIL).
+ * Without the MT VM (a program built without -mt) or when no thread can be made,
+ * bWork runs at once and bDone right after it - the same result, only blocking.
+ * @param bWork   the work, its return value is xResult
+ * @param bDone   {| xResult, oError | ... } (optional)
+ * @param nPollMs how often the end is checked (default 100)
+ * @return .T. when the work runs in a thread
+ */
+METHOD FUNCTION runInThread( bWork, bDone, nPollMs ) CLASS HTEventLoop
+
+    LOCAL pThread := NIL, aTask, aRes
+
+    DEFAULT nPollMs := 100
+
+    IF hb_mtvm()
+        pThread := hb_threadStart( HB_THREAD_INHERIT_PUBLIC, {|| ht_threadBody( bWork ) } )
+    ENDIF
+    IF pThread == NIL
+        aRes := ht_threadBody( bWork )
+        IF bDone != NIL
+            Eval( bDone, aRes[ 1 ], aRes[ 2 ] )
+        ENDIF
+        RETURN .F.
+    ENDIF
+    aTask := { 0 }
+    aTask[ 1 ] := ::scheduleRepeat( {|| ht_threadPoll( Self, pThread, bDone, aTask ) }, nPollMs )
+
+RETURN .T.
+
+/* the task that waits for the thread: bDone once it ended */
+STATIC PROCEDURE ht_threadPoll( oLoop, pThread, bDone, aTask )
+
+    LOCAL aRet := NIL
+
+    IF hb_threadWait( pThread, 0 ) > 0
+        oLoop:cancelTask( aTask[ 1 ] )
+        hb_threadJoin( pThread, @aRet )
+        IF ! HB_ISARRAY( aRet )
+            aRet := { NIL, NIL }
+        ENDIF
+        IF bDone != NIL
+            Eval( bDone, aRet[ 1 ], aRet[ 2 ] )
+        ENDIF
+    ENDIF
+
+RETURN
+
+/* the thread's body: { xResult, oError } */
+STATIC FUNCTION ht_threadBody( bWork )
+
+    LOCAL xResult := NIL, oError := NIL
+
+    BEGIN SEQUENCE WITH {| e | Break( e ) }
+        xResult := Eval( bWork )
+    RECOVER USING oError
+        xResult := NIL
+    END SEQUENCE
+
+RETURN { xResult, oError }
 
 /** Handles terminal resize (HB_K_RESIZE).
  * Updates the desktop dimensions, resets the window board, and repaints

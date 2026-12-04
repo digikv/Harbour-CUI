@@ -32,6 +32,7 @@ PROCEDURE Main()
     TestRunPendingTasks()
     TestRepeatSurvivesExecution()
     TestTaskRunsOnceWhenNested()
+    TestRunInThread()
 
     nTotal := nPass + nFail
     QOut( "" )
@@ -211,5 +212,40 @@ STATIC PROCEDURE TestTaskRunsOnceWhenNested()
     Assert( "nested runPendingTasks() does not run the task again", nRuns == 1 )
     el:runPendingTasks()
     Assert( "the task is gone after it ran", nRuns == 1 )
+
+RETURN
+
+/* runInThread(): the result and an error come to bDone in this thread; built
+   without -mt at once (blocking), with -mt from the task queue */
+STATIC PROCEDURE TestRunInThread()
+
+    LOCAL el := HTEventLoop(), xGot := NIL, oErrGot := NIL, lDone := .F., lThread, nEnd
+    LOCAL nMain := hb_threadId(), nWorker := NIL
+
+    QOut( "--- runInThread (" + IIF( hb_mtvm(), "MT", "ST" ) + " VM) ---" )
+    lThread := el:runInThread( {|| nWorker := hb_threadId(), hb_idleSleep( 0.2 ), 6 * 7 }, ;
+                               {| x, e | xGot := x, oErrGot := e, lDone := .T. }, 20 )
+    Assert( "runInThread() tells whether a thread runs", lThread == hb_mtvm() )
+    IF lThread
+        Assert( "bDone waits for the thread", ! lDone )
+        nEnd := hb_MilliSeconds() + 5000
+        DO WHILE ! lDone .AND. hb_MilliSeconds() < nEnd
+            el:runPendingTasks()
+            hb_idleSleep( 0.01 )
+        ENDDO
+        Assert( "the work ran in another thread", nWorker != NIL .AND. nWorker != nMain )
+    ENDIF
+    Assert( "bDone ran", lDone )
+    Assert( "bDone got the result", HB_ISNUMERIC( xGot ) .AND. xGot == 42 )
+    Assert( "no error", oErrGot == NIL )
+
+    lDone := .F.
+    el:runInThread( {|| 1 / "x" }, {| x, e | xGot := x, oErrGot := e, lDone := .T. }, 20 )
+    nEnd := hb_MilliSeconds() + 5000
+    DO WHILE ! lDone .AND. hb_MilliSeconds() < nEnd
+        el:runPendingTasks()
+        hb_idleSleep( 0.01 )
+    ENDDO
+    Assert( "a runtime error comes to bDone", lDone .AND. xGot == NIL .AND. HB_ISOBJECT( oErrGot ) )
 
 RETURN

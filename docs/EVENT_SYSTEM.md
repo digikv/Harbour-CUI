@@ -130,6 +130,24 @@ HTEventLoop():cancelTask( nId )
 
 Cancels a pending scheduled or repeating task by its ID.
 
+### runInThread( bWork, bDone, nPollMs ) → lThread
+
+Runs `bWork` in a thread of its own; when it ends, `bDone( xResult, oError )` runs in the UI
+thread, from the task queue (so also while a dialog's loop runs). A repeating task checks
+`hb_threadWait( pThread, 0 )` every `nPollMs` (100).
+
+- The thread must not paint or touch widgets - only the UI thread does.
+- It sees the PUBLIC variables (`HB_THREAD_INHERIT_PUBLIC`) and starts with copies of the SETs;
+  it has its own work areas (open the tables again in it).
+- A runtime error ends the work and comes to `bDone` as `oError` (`xResult` NIL).
+- Without the MT VM (a program built without `-mt`) or when no thread can be made, `bWork`
+  runs at once and `bDone` right after it: the same result, only blocking. Returns `.F.` then.
+
+```harbour
+HTEventLoop():runInThread( {|| Download() }, ;
+                           {| x, oErr | IIF( oErr == NIL, Show( x ), ShowError( oErr ) ) } )
+```
+
 ## Event Types
 
 All events inherit from `HTEvent` (which uses `HB_CLS_NOTOBJECT` for lightweight instances). Check event type with `event:className()`:

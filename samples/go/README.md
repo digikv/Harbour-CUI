@@ -33,3 +33,5 @@ Without them `hbmk2 go.hbp` warns `Cannot find ../../../hbgo/hbgo.hbc` and the l
 `undefined reference to HB_FUN_GO_SEED` and the other `GO_*` / `NN_*` functions.
 
 `go -nonet` plays without the policy network.
+
+The search runs on every processor (up to 8; `-threads=n` sets how many): hbgo grows a tree in each thread and sums them (C threads, go.exe needs no `-mt`). While you think the computer searches your position (pondering, up to a minute); your move then takes it into that part of the tree. `-noponder` makes it wait.
