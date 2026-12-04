@@ -12,6 +12,13 @@
  *   oImg:move( 2, 1 ) ; oImg:resize( 60, 18 )
  *   oImg:setSource( {| nW, nH | HP_RGB( oChart, nW, nH ) } )
  *
+ * Or a picture file: loadFile( cFile ) (JPG, PNG, BMP, GIF, TGA, PSD, PNM,
+ * decoded once by src/HTWindow/ht_imgfile.c - stb_image, every platform) or
+ * setImageData( cBytes ) (the file's bytes, e.g. a memo field); it is scaled
+ * to the widget on each size: setScaleMode( HT_IMAGE_FIT ) (default: whole
+ * picture, aspect kept, the rest in the window's background), HT_IMAGE_STRETCH,
+ * HT_IMAGE_FILL (aspect kept, cropped), HT_IMAGE_FITDOWN (fit, never enlarged).
+ *
  * Where the GT has no window (gttrm, gtnul) the widget shows fallbackText.
  * The picture stays above the text: a window of the program opened over it
  * does not cover it (hideImage() / showImage()); hiding or closing its window
@@ -19,6 +26,7 @@
  */
 
 #include "hbtui.ch"
+#include "hbgtinfo.ch"
 
 STATIC s_nNextId := 0
 
@@ -33,6 +41,10 @@ PROTECTED:
     DATA FbSource
     DATA FlDirty INIT .T.
     DATA FlHidden INIT .F.
+    DATA FcPic INIT ""          /* decoded picture file: RGB, FnPicW x FnPicH */
+    DATA FnPicW INIT 0
+    DATA FnPicH INIT 0
+    DATA FnScale INIT HT_IMAGE_FIT
 
 PUBLIC:
 
@@ -43,6 +55,11 @@ PUBLIC:
     METHOD destroy()
     METHOD setImage( cRGB, nW, nH )
     METHOD setSource( bSource )
+    METHOD loadFile( cFile )
+    METHOD setImageData( cBytes )
+    METHOD setScaleMode( nMode )
+    METHOD scaleMode() INLINE ::FnScale
+    METHOD pictureSize() INLINE { ::FnPicW, ::FnPicH }
     METHOD refresh()
     METHOD hideImage()
     METHOD showImage()
@@ -87,6 +104,51 @@ METHOD PROCEDURE setImage( cRGB, nW, nH ) CLASS HTImage
     ENDIF
     ::FlDirty := .F.
     ht_chartRepaint( self )
+
+RETURN
+
+/** A picture file (JPG, PNG, BMP, GIF, TGA, PSD, PNM): .F. when it cannot be
+ * read or is not a picture (the widget is then empty). */
+METHOD FUNCTION loadFile( cFile ) CLASS HTImage
+
+    LOCAL cBytes := ""
+
+    IF HB_ISSTRING( cFile ) .AND. ! Empty( cFile ) .AND. hb_FileExists( cFile )
+        cBytes := hb_MemoRead( cFile )
+    ENDIF
+
+RETURN ::setImageData( cBytes )
+
+/** The bytes of a picture file (a memo field, a download): .F. when they are
+ * not a picture. Scaled to the widget by scaleMode() on every size. */
+METHOD FUNCTION setImageData( cBytes ) CLASS HTImage
+
+    LOCAL aPic := IIF( HB_ISSTRING( cBytes ) .AND. hb_BLen( cBytes ) > 0, ;
+                       ht_imageDecode( cBytes, ht_imageBackRGB() ), NIL )
+
+    IF HB_ISARRAY( aPic )
+        ::FcPic := aPic[ 1 ]
+        ::FnPicW := aPic[ 2 ]
+        ::FnPicH := aPic[ 3 ]
+        ::setSource( {| nW, nH | ht_imageScale( ::FcPic, ::FnPicW, ::FnPicH, nW, nH, ;
+                                                ::FnScale, ht_imageBackRGB() ) } )
+        RETURN .T.
+    ENDIF
+    ::FcPic := ""
+    ::FnPicW := ::FnPicH := 0
+    ::setImage( "", 0, 0 )
+
+RETURN .F.
+
+/** HT_IMAGE_FIT / HT_IMAGE_STRETCH / HT_IMAGE_FILL / HT_IMAGE_FITDOWN */
+METHOD PROCEDURE setScaleMode( nMode ) CLASS HTImage
+
+    IF HB_ISNUMERIC( nMode ) .AND. nMode >= HT_IMAGE_FIT .AND. nMode <= HT_IMAGE_FITDOWN .AND. nMode != ::FnScale
+        ::FnScale := nMode
+        IF ! Empty( ::FcPic )
+            ::refresh()
+        ENDIF
+    ENDIF
 
 RETURN
 
@@ -178,6 +240,23 @@ METHOD PROCEDURE paintEvent( paintEvent ) CLASS HTImage
     ENDIF
 
 RETURN
+
+/** The window background of the theme as 0xRRGGBB (the GT palette), for the
+ * margins of a fitted picture and transparent pixels; white without a palette. */
+FUNCTION ht_imageBackRGB()
+
+    LOCAL aPal := hb_gtInfo( HB_GTI_PALETTE )
+    LOCAL nAttr := cui_ColorToN( HTTheme():getColor( HT_CLR_WINDOW ) )
+    LOCAL nBg := Int( nAttr / 16 ) % 16
+    LOCAL nRef
+
+    IF HB_ISARRAY( aPal ) .AND. Len( aPal ) >= nBg + 1 .AND. HB_ISNUMERIC( aPal[ nBg + 1 ] )
+        nRef := aPal[ nBg + 1 ]       /* COLORREF 0x00BBGGRR */
+        RETURN hb_bitShift( hb_bitAnd( nRef, 0xFF ), 16 ) + hb_bitAnd( nRef, 0xFF00 ) + ;
+               hb_bitShift( hb_bitAnd( nRef, 0xFF0000 ), -16 )
+    ENDIF
+
+RETURN 0xFFFFFF
 
 /** Removes the pictures of every HTImage under oWidget (its window minimized);
  * they come back when their window paints again. */

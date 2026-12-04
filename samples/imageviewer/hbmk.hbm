@@ -1,0 +1,4 @@
+-w3 -es2
+../../hbcui.hbc
+# HTImage on gtxwc draws through Xlib
+{unix&!android}-lX11

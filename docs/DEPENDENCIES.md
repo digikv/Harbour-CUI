@@ -51,3 +51,7 @@ CBro is an application, not a part of the library; its build is described in
 | Harbour contribs: hbmzip, hbziparc, hbmemio, rddsql, sddodbc, sddsqlt3 (SQLite), hbwin (Windows) | part of Harbour | zip/xlsx files, SQL (SQLite, ODBC), printing |
 | unixODBC | Linux: `unixodbc-dev` (build), `libodbc2` (run) | ODBC data sources |
 | Harbour compiler library (`hbcplr`) | part of Harbour | `.prg` scripts compiled in memory (left out with `-env:CBRO_NOCOMPILER=yes`) |
+
+## Vendored code
+
+- `src/HTWindow/stb_image.h` - [stb_image](https://github.com/nothings/stb) v2.34 by Sean Barrett, public domain or MIT (its last lines): the picture files of `HTImage:loadFile()` (`ht_imgfile.c`). No library to install.

@@ -716,6 +716,53 @@ STATIC PROCEDURE TestImage()
     o:paintEvent()
     Assert( "image: no source call without a window", n == 0 )
     o:destroy()
+    TestImageFile()
+
+RETURN
+
+/* a 2 x 1 BMP made here: red, blue (BGR rows, padded to 4 bytes) */
+STATIC FUNCTION TinyBmp()
+
+    LOCAL cHdr := "BM" + hb_BChar( 62 ) + Replicate( hb_BChar( 0 ), 3 ) + Replicate( hb_BChar( 0 ), 4 ) + ;
+                  hb_BChar( 54 ) + Replicate( hb_BChar( 0 ), 3 )
+    LOCAL cInfo := hb_BChar( 40 ) + Replicate( hb_BChar( 0 ), 3 ) + hb_BChar( 2 ) + Replicate( hb_BChar( 0 ), 3 ) + ;
+                   hb_BChar( 1 ) + Replicate( hb_BChar( 0 ), 3 ) + hb_BChar( 1 ) + hb_BChar( 0 ) + ;
+                   hb_BChar( 24 ) + hb_BChar( 0 ) + Replicate( hb_BChar( 0 ), 24 )
+
+RETURN cHdr + cInfo + hb_BChar( 0 ) + hb_BChar( 0 ) + hb_BChar( 255 ) + ;
+       hb_BChar( 255 ) + hb_BChar( 0 ) + hb_BChar( 0 ) + hb_BChar( 0 ) + hb_BChar( 0 )
+
+/* picture files: ht_imageDecode / ht_imageScale / HTImage:loadFile (no window needed) */
+STATIC PROCEDURE TestImageFile()
+
+    LOCAL a, c, o, cDir := hb_DirBase() + ".." + hb_ps() + "docs" + hb_ps() + "images" + hb_ps()
+
+    a := ht_imageDecode( TinyBmp() )
+    Assert( "image file: BMP decoded", HB_ISARRAY( a ) .AND. a[ 2 ] == 2 .AND. a[ 3 ] == 1 )
+    Assert( "image file: BMP pixels RGB", HB_ISARRAY( a ) .AND. hb_StrToHex( a[ 1 ] ) == "FF00000000FF" )
+    Assert( "image file: info", hb_ValToExp( ht_imageInfo( TinyBmp() ) ) == "{2, 1}" )
+    Assert( "image file: not a picture", ht_imageDecode( "not a picture" ) == NIL .AND. ht_imageDecode( "" ) == NIL )
+    /* 2 x 1 fitted into 4 x 4: 4 x 2 centered (rows 1-2), rows 0 and 3 the background */
+    c := ht_imageScale( a[ 1 ], 2, 1, 4, 4, HT_IMAGE_FIT, 0x102030 )
+    Assert( "image file: fit size", hb_BLen( c ) == 4 * 4 * 3 )
+    Assert( "image file: fit margin", hb_StrToHex( hb_BLeft( c, 3 ) ) == "102030" )
+    Assert( "image file: fit left red", hb_StrToHex( hb_BSubStr( c, 4 * 3 + 1, 3 ) ) == "FF0000" )
+    Assert( "image file: fit right blue", hb_StrToHex( hb_BSubStr( c, 4 * 3 + 10, 3 ) ) == "0000FF" )
+    c := ht_imageScale( a[ 1 ], 2, 1, 4, 4, HT_IMAGE_STRETCH )
+    Assert( "image file: stretch covers", hb_StrToHex( hb_BLeft( c, 3 ) ) == "FF0000" )
+    c := ht_imageScale( a[ 1 ], 2, 1, 4, 4, HT_IMAGE_FITDOWN, 0 )
+    Assert( "image file: fitdown keeps 2 x 1", hb_StrToHex( hb_BSubStr( c, ( 1 * 4 + 1 ) * 3 + 1, 6 ) ) == "FF00000000FF" )
+    Assert( "image file: scale refuses bad size", ht_imageScale( a[ 1 ], 2, 1, 0, 4 ) == NIL )
+
+    o := HTImage():new()
+    Assert( "image file: setImageData", o:setImageData( TinyBmp() ) .AND. hb_ValToExp( o:pictureSize() ) == "{2, 1}" )
+    o:setScaleMode( HT_IMAGE_FILL )
+    Assert( "image file: scale mode", o:scaleMode() == HT_IMAGE_FILL )
+    Assert( "image file: missing file", ! o:loadFile( "no such picture.png" ) .AND. o:pictureSize()[ 1 ] == 0 )
+    IF hb_FileExists( cDir + "nebula.png" )
+        Assert( "image file: PNG of docs", o:loadFile( cDir + "nebula.png" ) .AND. o:pictureSize()[ 1 ] > 0 )
+    ENDIF
+    o:destroy()
 
 RETURN
 

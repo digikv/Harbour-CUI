@@ -148,6 +148,12 @@
 #define HT_SPLIT_VERTICAL       0
 #define HT_SPLIT_HORIZONTAL     1
 
+/* HTImage:setScaleMode() - a picture file on the widget */
+#define HT_IMAGE_FIT            0   /* whole picture, aspect kept, centered */
+#define HT_IMAGE_STRETCH        1   /* exactly the widget, aspect not kept */
+#define HT_IMAGE_FILL           2   /* covers the widget, aspect kept, cropped */
+#define HT_IMAGE_FITDOWN        3   /* fit, but never larger than the picture */
+
 /* HTMarkdownView span / line kinds */
 #define HT_MD_TEXT              0
 #define HT_MD_BOLD              1
