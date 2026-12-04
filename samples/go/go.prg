@@ -13,8 +13,10 @@
  *
  * Board:  as large as the screen lets it - up to 8 columns and 4 rows an
  *         intersection, the stones round shapes of half blocks (▀ ▄ ▌ ▐ █),
- *         the last move ○, the cursor cyan, a hint green; 19x19 on a small
- *         screen keeps a cell an intersection with ● stones.
+ *         the last move ○, the cursor cyan, a hint green. 19x19 asks for a
+ *         45-row grid (gtwvt: a smaller font), the smaller boards for the
+ *         program's own; a screen too small for 4 x 2 keeps a cell an
+ *         intersection with ● stones.
  *
  * Start:  go [-white] [-9|-13|-19] [-easy|-hard] [-nonet] [-noponder]
  *            [-threads=n] [game.sgf]
@@ -57,6 +59,7 @@ STATIC s_cFile := ""
 STATIC s_lSaved := .T.                           /* the game is in games\ (or not worth it) */
 STATIC s_lNet := .F.                             /* the policy network is loaded */
 STATIC s_lPonder := .T., s_lPondering := .F., s_nPonderEnd
+STATIC s_aScreen                                 /* the program's own grid { rows, cols } */
 
 PROCEDURE Main( ... )
 
@@ -86,6 +89,7 @@ PROCEDURE Main( ... )
     NEXT
 
     app := HTApplication():new()
+    s_aScreen := { app:rows(), app:cols() }
     ht_cuiSetupDisplay( app:rows(), app:cols() )
     nRows := ht_ScreenMaxRow() + 1
     nCols := ht_ScreenMaxCol() + 1
@@ -163,9 +167,7 @@ STATIC PROCEDURE NewGame()
     s_cResult := ""
     s_aHint := NIL
     s_aThink := NIL
-    s_oBoard:fitSize()
-    s_oInfo:move( s_oBoard:x + s_oBoard:width + 3, 2 )
-    s_oInfo:resize( Max( 30, ht_ScreenMaxCol() - s_oInfo:x - 1 ), 20 )
+    Layout()
     s_oBoard:FcurX := Int( ( s_nSize + 1 ) / 2 )
     s_oBoard:FcurY := Int( ( s_nSize + 1 ) / 2 )
     Refresh()
@@ -178,7 +180,7 @@ STATIC PROCEDURE NewGameDialog()
 
     LOCAL n
 
-    IF ( n := HTMessageBox():choose( "New game", "Board size", { "&9 x 9", "1&3 x 13", "1&9 x 19" }, HT_MSG_QUESTION, ;
+    IF ( n := HTMessageBox():choose( "New game", "Board size", { "&9 x 9", "1&3 x 13", "&19 x 19" }, HT_MSG_QUESTION, ;
                                      AScan( { 9, 13, 19 }, s_nSize ) ) ) < 1
         RETURN
     ENDIF
@@ -193,6 +195,42 @@ STATIC PROCEDURE NewGameDialog()
     ENDIF
     s_nLevel := n
     NewGame()
+
+RETURN
+
+/* 19x19 needs 45 rows for 4 columns and 2 rows an intersection: a finer grid
+   for it (gtwvt takes a smaller font, gtxwc a larger window), the program's
+   own grid for the smaller boards (their board grows with the larger font) */
+STATIC FUNCTION FitScreen()
+
+    LOCAL nRows := s_aScreen[ 1 ], nCols := s_aScreen[ 2 ], cOld := hb_ntos( ht_ScreenMaxRow() ) + "x" + hb_ntos( ht_ScreenMaxCol() )
+
+    IF s_nSize >= 19 .AND. nRows < 45
+        nCols := Int( nCols * 45 / nRows )
+        nRows := 45
+    ENDIF
+    HTApplication():setDisplaySize( nRows, nCols )
+    ht_cuiSetupDisplay( nRows, nCols )
+
+RETURN ! cOld == hb_ntos( ht_ScreenMaxRow() ) + "x" + hb_ntos( ht_ScreenMaxCol() )
+
+/* the screen, the board and the panel beside it for s_nSize; all painted again
+   when the grid or the board changed (a smaller board leaves the old one) */
+STATIC PROCEDURE Layout()
+
+    LOCAL lScreen := FitScreen(), nW := s_oBoard:width, nH := s_oBoard:height
+
+    IF lScreen
+        s_oMain:screenResized()
+        /* the status bar on the last row again (screenResized() moves it only on a shown window) */
+        s_oStatus:setGeometry( 0, ht_ScreenMaxRow() - 2, ht_ScreenMaxCol() + 1, 1 )
+    ENDIF
+    s_oBoard:fitSize()
+    s_oInfo:move( s_oBoard:x + s_oBoard:width + 3, 2 )
+    s_oInfo:resize( Max( 30, ht_ScreenMaxCol() - s_oInfo:x - 1 ), 20 )
+    IF s_oMain:isVisible .AND. ( lScreen .OR. nW != s_oBoard:width .OR. nH != s_oBoard:height )
+        HTApplication():repaintAll()
+    ENDIF
 
 RETURN
 
@@ -559,8 +597,7 @@ STATIC PROCEDURE LoadSgf( cFile )
     s_lThinking := s_lScoring := s_lOver := .F.
     s_cResult := ""
     s_aHint := NIL
-    s_oBoard:fitSize()
-    s_oInfo:move( s_oBoard:x + s_oBoard:width + 3, 2 )
+    Layout()
     /* you play the side to move */
     s_nHuman := ToMove()
     Refresh()
