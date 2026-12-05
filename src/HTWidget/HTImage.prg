@@ -301,3 +301,23 @@ FUNCTION ht_imageHideTree( oWidget )
     ENDIF
 
 RETURN NIL
+
+/** Puts the pictures of every HTImage under oWidget where their widgets are now
+ * (the window was dragged or moved: the screen image moved, nothing painted). */
+FUNCTION ht_imageMoveTree( oWidget )
+
+    LOCAL child
+
+    IF HB_ISOBJECT( oWidget )
+        FOR EACH child IN oWidget:children
+            IF child:isDerivedFrom( "HTImage" )
+                IF ! child:isHidden() .AND. child:isVisible
+                    ht_chartRepaint( child )
+                ENDIF
+            ELSEIF child:isDerivedFrom( "HTWidget" )
+                ht_imageMoveTree( child )
+            ENDIF
+        NEXT
+    ENDIF
+
+RETURN NIL

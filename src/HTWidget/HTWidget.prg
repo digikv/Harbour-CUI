@@ -874,9 +874,18 @@ METHOD PROCEDURE mouseEvent( eventMouse ) CLASS HTWidget
            ( ht_objectFromId( ::FmenuBar ) == NIL .OR. ht_objectFromId( ::FmenuBar ):barRow() != 0 )
             /* blocking Digi drag with screen-stack compose */
             IF ::FwindowId != NIL
+                /* pictures (HTImage, own OS windows) do not follow the screen image:
+                   away while dragging, then at the new place (called by name: see
+                   minimize) */
+                IF hb_IsFunction( "HT_IMAGEHIDETREE" )
+                    Do( "HT_IMAGEHIDETREE", self )
+                ENDIF
                 aPos := ht_winDrag( ::FwindowId, eventMouse:mouseAbsRow, eventMouse:mouseAbsCol )
                 ::Fx := aPos[ 1 ]
                 ::Fy := aPos[ 2 ]
+                IF hb_IsFunction( "HT_IMAGEMOVETREE" )
+                    Do( "HT_IMAGEMOVETREE", self )
+                ENDIF
             ENDIF
             EXIT
         ENDIF
@@ -1109,6 +1118,9 @@ METHOD PROCEDURE moveEvent( moveEvent ) CLASS HTWidget
         cui_wMove( pos:y, pos:x )
         ::Fy := cui_wRow()
         ::Fx := cui_wCol()
+        IF hb_IsFunction( "HT_IMAGEMOVETREE" )
+            Do( "HT_IMAGEMOVETREE", self )
+        ENDIF
     ELSE
         /* child widget: just store position (x=col, y=row). */
         ::Fx := pos:x
