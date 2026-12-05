@@ -3,7 +3,10 @@
  * (digi-angular):
  *
  *   - the field takes dd.mm.yyyy; typing digits puts the dots in (20112026 ->
- *     20.11.2026); Enter / leaving the field checks the date: a wrong one
+ *     20.11.2026); entering the field puts the cursor on its first character and
+ *     digits typed over a whole date replace it digit by digit, the separators
+ *     skipped (as a date GET: 011126 over 11.09.26 gives 01.11.26); Enter /
+ *     leaving the field checks the date: a wrong one
  *     (31.02.2026) goes back to the last good date (or empty);
  *   - the calendar: Alt-Down / F4 or a click on the symbol on the right; the week
  *     starts on Monday, today in [ ], the month and the year with the arrows of the
@@ -64,6 +67,7 @@ PUBLIC:
     METHOD paintEvent( paintEvent )
     METHOD keyEvent( keyEvent )
     METHOD mouseEvent( eventMouse )
+    METHOD focusInEvent( eventFocus )
     METHOD focusOutEvent( eventFocus )
     METHOD cursorPos()
     METHOD destroy()
@@ -241,7 +245,21 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTDatePicker
             RETURN .F.
         ENDIF
         /* digits and separators only; the separators come by themselves (as Digi) */
-        IF IsDigit( cChar ) .OR. cChar == "." .OR. cChar == "/" .OR. cChar == "-"
+        IF ::FnCursor <= Len( ::Ftext ) .AND. Len( ::Ftext ) >= ht_dateFormatLen( ::FdateFormat ) .AND. ;
+           ( IsDigit( cChar ) .OR. cChar == "." .OR. cChar == "/" .OR. cChar == "-" )
+            /* a whole date: typed over, digit by digit; the separators are skipped
+               (a typed separator only steps over one) */
+            IF ! IsDigit( SubStr( ::Ftext, ::FnCursor, 1 ) )
+                ::FnCursor++
+            ENDIF
+            IF IsDigit( cChar ) .AND. ::FnCursor <= Len( ::Ftext )
+                ::Ftext := Stuff( ::Ftext, ::FnCursor, 1, cChar )
+                ::FnCursor++
+                IF ::FnCursor <= Len( ::Ftext ) .AND. ! IsDigit( SubStr( ::Ftext, ::FnCursor, 1 ) )
+                    ::FnCursor++
+                ENDIF
+            ENDIF
+        ELSEIF IsDigit( cChar ) .OR. cChar == "." .OR. cChar == "/" .OR. cChar == "-"
             lEnd := ( ::FnCursor > Len( ::Ftext ) )
             ::Ftext := ht_dateAutoFormat( Left( ::Ftext, ::FnCursor - 1 ) + cChar + SubStr( ::Ftext, ::FnCursor ), ::FdateFormat )
             ::FnCursor := IIF( lEnd, Len( ::Ftext ) + 1, Min( Len( ::Ftext ) + 1, ::FnCursor + 1 ) )
@@ -302,6 +320,14 @@ METHOD PROCEDURE keyEvent( keyEvent ) CLASS HTDatePicker
             ::calendarLoop()
         ENDIF
     ENDIF
+
+RETURN
+
+/* in the field: the cursor on its first character, so a date is typed over */
+METHOD PROCEDURE focusInEvent( eventFocus ) CLASS HTDatePicker
+
+    ::FnCursor := 1
+    ::super:focusInEvent( eventFocus )
 
 RETURN
 
@@ -780,3 +806,7 @@ FUNCTION ht_dateLang( cLang )
     ENDSWITCH
 
 RETURN NIL
+
+/* the length of a whole date in cFormat: "dd.mm.yy" 8, "dd.mm.yyyy" 10 */
+FUNCTION ht_dateFormatLen( cFormat )
+RETURN Len( hb_defaultValue( cFormat, "dd.mm.yyyy" ) )
