@@ -66,6 +66,7 @@ RETURN self
 METHOD FUNCTION exec() CLASS HTDialog
 
     LOCAL aFocusable, oChild, oFocus
+    LOCAL nOldWin := cui_wSelect()   /* the keyboard window before the dialog */
 
     ::FisVisible := .T.
     ::Frunning := .T.
@@ -96,6 +97,14 @@ METHOD FUNCTION exec() CLASS HTDialog
     IF ::FwindowId != NIL
         HTApplication():removeTopLevelWindow( ::FwindowId )
         cui_wClose( ::FwindowId )
+        /* cui_wClose() selects the top of the window stack: a menu dropdown
+           open under the dialog (a dialog from a task, e.g. a background
+           job's message) is not a window of the program, so the keys went
+           nowhere. The window selected before keeps the keyboard. */
+        IF nOldWin > 0 .AND. nOldWin != ::FwindowId .AND. ;
+           HTApplication():getTopLevelWindowFromWindowId( nOldWin ) != NIL
+            cui_wSelect( nOldWin, .F. )
+        ENDIF
         ::FwindowId := NIL
     ENDIF
 

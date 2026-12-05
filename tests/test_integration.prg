@@ -26,6 +26,7 @@ PROCEDURE Main()
     TestNestedFocusCycleCoversAll()
     TestRepaintChildDelegation()
     TestMouseGrab()
+    TestDialogOverMenu()
 
     nTotal := nPass + nFail
     QOut( "" )
@@ -346,4 +347,28 @@ RETURN self
 
 METHOD PROCEDURE mouseEvent( e ) CLASS TGrabChild
     AAdd( ::aLog, { e:nKey, e:mouseRow, e:mouseCol } )
+RETURN
+
+/* a dialog opened while a menu dropdown (an unregistered window) is open, e.g.
+   a background job's message from a task: once it closes, the window that had
+   the keyboard has it again (cui_wClose() selected the dropdown: keys were lost) */
+STATIC PROCEDURE TestDialogOverMenu()
+
+    LOCAL win, dlg, nDrop
+
+    QOut( "--- Dialog over an open menu ---" )
+    win := HTMainWindow():new()
+    win:resize( 40, 12 )
+    win:paintEvent( HTPaintEvent():new() )
+    Assert( "main window registered", HTApplication():getTopLevelWindowFromWindowId( win:windowId ) != NIL )
+    nDrop := cui_wOpen( 2, 2, 6, 20, .T. )          /* the dropdown, as HTMenuBar:openMenu() */
+    cui_wSelect( win:windowId, .F. )                 /* HTMenuBar:reselectParent() */
+    dlg := HTDialog():new( NIL, "Message" )
+    HTEventLoop():schedule( {|| dlg:accept() }, 0 )
+    dlg:exec()
+    Assert( "keyboard back on the main window", cui_wSelect() == win:windowId )
+    Assert( "keyboard target is the window", HTApplication():activeWindow() == win )
+    cui_wClose( nDrop )
+    win:destroy()
+
 RETURN
