@@ -600,8 +600,12 @@ STATIC PROCEDURE TestMenuHotKeys()
     oBar:popup( 2 )
     oBar:handleKey( K_ENTER )
     Assert( "Menu: opens on the entry run last",    cHit == "SKPSKKK" )
-    oBar:handleKey( K_CTRL_B )
-    Assert( "Menu: no reopen after a shortcut",     ! oBar:reopenLast() .AND. ! oBar:isMenuOpen() )
+    oEdit:nLast := 1
+    oBar:handleKey( K_CTRL_B )                      /* Kurs, by its shortcut */
+    Assert( "Menu: shortcut runs the entry",        cHit == "SKPSKKKK" .AND. ! oBar:isMenuOpen() )
+    Assert( "Menu: reopen after a shortcut",        oBar:reopenLast() .AND. oBar:isMenuOpen() .AND. oBar:activeMenu() == 2 )
+    oBar:handleKey( K_ENTER )
+    Assert( "Menu: reopened on the shortcut's entry", cHit == "SKPSKKKKK" )
 
     oSub := oEdit:addMenu( "&Tabele" )
     oSub:addAction( "&Banke" ):onTriggered := {|| cHit := "B" }

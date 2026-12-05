@@ -265,7 +265,7 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
     LOCAL nMenuCount := Len( aMenus )
     LOCAL i
     LOCAL parent
-    LOCAL aItems, nItemCount, oItem
+    LOCAL aItems, nItemCount, oItem, aPath
 
     IF nMenuCount = 0
         RETURN .F.
@@ -289,7 +289,19 @@ METHOD FUNCTION handleKey( nKey ) CLASS HTMenuBar
     /* action shortcuts (HTAction:setShortcut( K_CTRL_B ), ...) work with
        the bar inactive or a dropdown open */
     IF ::FsubWinId == NIL .AND. ( oItem := ht_menuShortcut( aMenus, nKey ) ) != NIL
+        /* remembered as if chosen in its dropdown: with setRememberLast(),
+           reopenLast() after the action opens the menu on it (Ctrl+T for
+           an entry run again and again: then only Enter) */
         ::FlastMenu := 0
+        aPath := ht_menuShortcutPath( aMenus, nKey )
+        IF aPath != NIL
+            aMenus[ aPath[ 1 ] ]:nLast := aPath[ 2 ]
+            ::FlastSub := aPath[ 3 ] > 0
+            IF ::FlastSub
+                aMenus[ aPath[ 1 ] ]:items()[ aPath[ 2 ] ]:nLast := aPath[ 3 ]
+            ENDIF
+            ::FlastMenu := aPath[ 1 ]
+        ENDIF
         ::closeMenu()
         ::FactiveMenu := 0
         ::FactiveItem := 0
@@ -1034,6 +1046,28 @@ STATIC FUNCTION ht_menuShortcut( aItems, nKey )
         ELSEIF ! itm:isSeparator() .AND. HB_ISNUMERIC( itm:shortcut ) .AND. itm:shortcut == nKey
             RETURN itm
         ENDIF
+    NEXT
+
+RETURN NIL
+
+/** Where the action with shortcut nKey is: { nMenu, nItem, nSubItem }
+ * (nSubItem 0: in the dropdown itself); NIL for none. */
+STATIC FUNCTION ht_menuShortcutPath( aMenus, nKey )
+
+    LOCAL oMenu, itm, sub
+
+    FOR EACH oMenu IN aMenus
+        FOR EACH itm IN oMenu:items()
+            IF ht_menuIsSub( itm )
+                FOR EACH sub IN itm:items()
+                    IF ! ht_menuIsSub( sub ) .AND. ! sub:isSeparator() .AND. HB_ISNUMERIC( sub:shortcut ) .AND. sub:shortcut == nKey
+                        RETURN { oMenu:__enumIndex(), itm:__enumIndex(), sub:__enumIndex() }
+                    ENDIF
+                NEXT
+            ELSEIF ! itm:isSeparator() .AND. HB_ISNUMERIC( itm:shortcut ) .AND. itm:shortcut == nKey
+                RETURN { oMenu:__enumIndex(), itm:__enumIndex(), 0 }
+            ENDIF
+        NEXT
     NEXT
 
 RETURN NIL
