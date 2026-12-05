@@ -735,7 +735,7 @@ RETURN cHdr + cInfo + hb_BChar( 0 ) + hb_BChar( 0 ) + hb_BChar( 255 ) + ;
 /* picture files: ht_imageDecode / ht_imageScale / HTImage:loadFile (no window needed) */
 STATIC PROCEDURE TestImageFile()
 
-    LOCAL a, c, o, cDir := hb_DirBase() + ".." + hb_ps() + "docs" + hb_ps() + "images" + hb_ps()
+    LOCAL a, c, o, cDir := hb_DirBase() + ".." + hb_ps() + "docs" + hb_ps() + "images" + hb_ps(), cCP
 
     a := ht_imageDecode( TinyBmp() )
     Assert( "image file: BMP decoded", HB_ISARRAY( a ) .AND. a[ 2 ] == 2 .AND. a[ 3 ] == 1 )
@@ -762,6 +762,49 @@ STATIC PROCEDURE TestImageFile()
     IF hb_FileExists( cDir + "nebula.png" )
         Assert( "image file: PNG of docs", o:loadFile( cDir + "nebula.png" ) .AND. o:pictureSize()[ 1 ] > 0 )
     ENDIF
+    o:destroy()
+
+    /* turned and mirrored: 2 x 1 red, blue */
+    c := ht_imageTransform( a[ 1 ], 2, 1, 1 )
+    Assert( "image view: right turn", hb_StrToHex( c[ 1 ] ) == "FF00000000FF" .AND. c[ 2 ] == 1 .AND. c[ 3 ] == 2 )
+    c := ht_imageTransform( a[ 1 ], 2, 1, 3 )
+    Assert( "image view: left turn", hb_StrToHex( c[ 1 ] ) == "0000FFFF0000" .AND. c[ 2 ] == 1 )
+    c := ht_imageTransform( a[ 1 ], 2, 1, 4 )
+    Assert( "image view: mirror", hb_StrToHex( c[ 1 ] ) == "0000FFFF0000" .AND. c[ 2 ] == 2 )
+    Assert( "image view: bad op", ht_imageTransform( a[ 1 ], 2, 1, 9 ) == NIL )
+    /* zoom 1, centered: background, red, blue, background */
+    c := ht_imageView( a[ 1 ], 2, 1, 4, 1, 1, 1, 0.5, 0x102030 )
+    Assert( "image view: 100% centered", hb_StrToHex( c ) == "102030FF00000000FF102030" )
+    c := ht_imageView( a[ 1 ], 2, 1, 8, 4, 4, 1, 0.5 )
+    Assert( "image view: 400% sharp", hb_StrToHex( hb_BLeft( c, 3 ) ) == "FF0000" .AND. ;
+                                      hb_StrToHex( hb_BSubStr( c, 7 * 3 + 1, 3 ) ) == "0000FF" )
+    c := ht_imageView( a[ 1 ], 2, 1, 1, 1, 0.5, 1, 0.5 )
+    Assert( "image view: 50% averages", hb_StrToHex( c ) == "7F007F" )
+
+    o := HTImage():new()          /* 20 x 6 cells = 160 x 96 view pixels without a GT window */
+    o:setImageData( TinyBmp() )
+    Assert( "image view: fit zoom", o:zoom() == 80 .AND. ! o:isZoomed() )
+    o:setZoom( 1 )
+    Assert( "image view: setZoom", o:isZoomed() .AND. o:zoom() == 1 .AND. ! o:canPan() )
+    o:zoomIn()
+    Assert( "image view: zoomIn", o:zoom() == 1.25 )
+    o:zoomOut()
+    Assert( "image view: zoomOut through 100%", o:zoom() == 1 )
+    cCP := hb_cdpSelect()
+    o:resize( 10, 2 )              /* 80 x 32 view pixels: fitted 32 (starts HTApplication) */
+    hb_cdpSelect( cCP )            /* its codepage switch: TestBig5Screen expects EN */
+    o:setZoom( 36 )
+    o:zoomOut()
+    Assert( "image view: zoomOut past fit = scale mode", ! o:isZoomed() .AND. o:zoom() == 32 )
+    o:setZoom( 400 )
+    Assert( "image view: zoom limit", o:zoom() == 64 .AND. o:canPan() )
+    o:pan( 64, 0 )                 /* one picture pixel to the right: the left edge */
+    Assert( "image view: pan stops at the edge", o:center()[ 1 ] == 80 / 128 )
+    o:setScaleMode( HT_IMAGE_FIT )
+    Assert( "image view: scale mode ends the zoom", ! o:isZoomed() )
+    o:rotate( 1 )
+    Assert( "image view: rotate", hb_ValToExp( o:pictureSize() ) == "{1, 2}" )
+    Assert( "image view: keys", o:handleKey( Asc( "/" ) ) .AND. o:isZoomed() .AND. ! o:handleKey( Asc( "x" ) ) )
     o:destroy()
 
 RETURN

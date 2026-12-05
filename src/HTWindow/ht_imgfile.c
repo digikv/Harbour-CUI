@@ -12,6 +12,13 @@
  *        nOutW x nOutH pixels: nMode 0 = fit (aspect kept, centered on
  *        nBackRGB), 1 = stretch, 2 = fill (aspect kept, cropped), 3 = fit
  *        but never enlarged. Smaller = area average, larger = bilinear.
+ *   HT_IMAGEVIEW( cRGB, nW, nH, nOutW, nOutH, nZoom, nCX, nCY [, nBackRGB ] ) -> cRGB
+ *        nOutW x nOutH pixels of the picture at nZoom (view pixels per picture
+ *        pixel), picture point nCX, nCY in the middle; the rest nBackRGB.
+ *        Smaller = area average, up to 3x bilinear, larger = nearest (sharp).
+ *   HT_IMAGETRANSFORM( cRGB, nW, nH, nOp ) -> { cRGB, nWidth, nHeight }
+ *        nOp 1 = turned right (clockwise), 2 = upside down, 3 = turned left,
+ *        4 = mirrored (left - right), 5 = flipped (top - bottom)
  *
  * Nothing here talks to a window: the pixels go to HT_IMAGESHOW (ht_image.c)
  * or to the GUI backend.
@@ -268,5 +275,171 @@ HB_FUNC( HT_IMAGESCALE )
       if( crop )
          hb_xfree( crop );
       hb_retclen_buffer( ( char * ) out, nOut );
+   }
+}
+
+/* one axis of HT_IMAGEVIEW: for each view pixel the picture pixels it takes -
+   lo..hi-1 (area), lo, hi and the weight of hi (bilinear), lo (nearest);
+   lo = -1: outside the picture */
+typedef struct
+{
+   int lo, hi;
+   double a;
+} HT_IMG_SPAN;
+
+static HT_IMG_SPAN * ht_img_axis( int nOut, int nSrc, double c, double z, int kind )
+{
+   HT_IMG_SPAN * sp = ( HT_IMG_SPAN * ) hb_xgrab( sizeof( HT_IMG_SPAN ) * ( nOut + 1 ) );
+   double inv = 1.0 / z, half = nOut / 2.0;
+   int i;
+
+   for( i = 0; i < nOut; ++i )
+   {
+      HT_IMG_SPAN * p = sp + i;
+      double f = c + ( i + 0.5 - half ) * inv;
+      p->a = 0;
+      if( kind == 0 )                          /* area */
+      {
+         double f0 = c + ( i - half ) * inv, f1 = f0 + inv;
+         int lo = ( int ) ( f0 < 0 ? f0 - 1 : f0 ), hi = ( int ) ( f1 < 0 ? f1 - 1 : f1 );
+         if( hi <= lo ) hi = lo + 1;
+         if( hi <= 0 || lo >= nSrc )
+            lo = hi = -1;
+         else
+         {
+            if( lo < 0 ) lo = 0;
+            if( hi > nSrc ) hi = nSrc;
+         }
+         p->lo = lo;
+         p->hi = hi;
+      }
+      else if( f < 0 || f >= nSrc )
+         p->lo = p->hi = -1;
+      else if( kind == 1 )                     /* bilinear */
+      {
+         double s = f - 0.5;
+         if( s < 0 ) s = 0;
+         if( s > nSrc - 1 ) s = nSrc - 1;
+         p->lo = ( int ) s;
+         p->hi = p->lo + 1 < nSrc ? p->lo + 1 : nSrc - 1;
+         p->a = s - p->lo;
+      }
+      else                                     /* nearest */
+         p->lo = p->hi = ( int ) f;
+   }
+   return sp;
+}
+
+HB_FUNC( HT_IMAGEVIEW )
+{
+   const unsigned char * src = ( const unsigned char * ) hb_parc( 1 );
+   int sw = hb_parni( 2 ), sh = hb_parni( 3 );
+   int ow = hb_parni( 4 ), oh = hb_parni( 5 );
+   double z = hb_parnd( 6 ), cx = hb_parnd( 7 ), cy = hb_parnd( 8 );
+   HB_U32 back = ht_img_back( 9, 0 );
+
+   if( src == NULL || sw <= 0 || sh <= 0 || ow <= 0 || oh <= 0 || z <= 0 ||
+       hb_parclen( 1 ) < ( HB_SIZE ) sw * ( HB_SIZE ) sh * 3 ||
+       ( HB_SIZE ) ow * ( HB_SIZE ) oh > HT_IMG_MAXPIX )
+      hb_ret();
+   else
+   {
+      HB_SIZE nOut = ( HB_SIZE ) ow * ( HB_SIZE ) oh * 3;
+      unsigned char * out = ( unsigned char * ) hb_xgrab( nOut + 1 );
+      int kind = z < 1.0 ? 0 : ( z < 3.0 ? 1 : 2 );
+      HT_IMG_SPAN * ax = ht_img_axis( ow, sw, cx, z, kind );
+      HT_IMG_SPAN * ay = ht_img_axis( oh, sh, cy, z, kind );
+      int x, y, c;
+
+      for( y = 0; y < oh; ++y )
+      {
+         unsigned char * d = out + ( HB_SIZE ) y * ow * 3;
+         const HT_IMG_SPAN * py = ay + y;
+         for( x = 0; x < ow; ++x, d += 3 )
+         {
+            const HT_IMG_SPAN * px = ax + x;
+            if( py->lo < 0 || px->lo < 0 )
+            {
+               d[ 0 ] = ( unsigned char ) ( back >> 16 );
+               d[ 1 ] = ( unsigned char ) ( back >> 8 );
+               d[ 2 ] = ( unsigned char ) back;
+            }
+            else if( kind == 0 )
+            {
+               unsigned long r = 0, g = 0, b = 0, cnt = 0;
+               int xx, yy;
+               for( yy = py->lo; yy < py->hi; ++yy )
+               {
+                  const unsigned char * s = src + ( ( HB_SIZE ) yy * sw + px->lo ) * 3;
+                  for( xx = px->lo; xx < px->hi; ++xx, s += 3 )
+                  {
+                     r += s[ 0 ]; g += s[ 1 ]; b += s[ 2 ]; ++cnt;
+                  }
+               }
+               if( cnt == 0 ) cnt = 1;
+               d[ 0 ] = ( unsigned char ) ( r / cnt );
+               d[ 1 ] = ( unsigned char ) ( g / cnt );
+               d[ 2 ] = ( unsigned char ) ( b / cnt );
+            }
+            else if( kind == 1 )
+            {
+               for( c = 0; c < 3; ++c )
+               {
+                  double p00 = src[ ( ( HB_SIZE ) py->lo * sw + px->lo ) * 3 + c ];
+                  double p01 = src[ ( ( HB_SIZE ) py->lo * sw + px->hi ) * 3 + c ];
+                  double p10 = src[ ( ( HB_SIZE ) py->hi * sw + px->lo ) * 3 + c ];
+                  double p11 = src[ ( ( HB_SIZE ) py->hi * sw + px->hi ) * 3 + c ];
+                  double v = ( p00 * ( 1 - px->a ) + p01 * px->a ) * ( 1 - py->a ) +
+                             ( p10 * ( 1 - px->a ) + p11 * px->a ) * py->a;
+                  d[ c ] = ( unsigned char ) ( v + 0.5 );
+               }
+            }
+            else
+               memcpy( d, src + ( ( HB_SIZE ) py->lo * sw + px->lo ) * 3, 3 );
+         }
+      }
+      hb_xfree( ax );
+      hb_xfree( ay );
+      hb_retclen_buffer( ( char * ) out, nOut );
+   }
+}
+
+HB_FUNC( HT_IMAGETRANSFORM )
+{
+   const unsigned char * src = ( const unsigned char * ) hb_parc( 1 );
+   int sw = hb_parni( 2 ), sh = hb_parni( 3 ), op = hb_parni( 4 );
+
+   if( src == NULL || sw <= 0 || sh <= 0 || op < 1 || op > 5 ||
+       hb_parclen( 1 ) < ( HB_SIZE ) sw * ( HB_SIZE ) sh * 3 )
+      hb_ret();
+   else
+   {
+      int dw = ( op == 1 || op == 3 ) ? sh : sw, dh = ( op == 1 || op == 3 ) ? sw : sh;
+      HB_SIZE nOut = ( HB_SIZE ) dw * ( HB_SIZE ) dh * 3;
+      unsigned char * out = ( unsigned char * ) hb_xgrab( nOut + 1 );
+      PHB_ITEM pRet = hb_itemArrayNew( 3 );
+      int x, y;
+
+      for( y = 0; y < dh; ++y )
+      {
+         unsigned char * d = out + ( HB_SIZE ) y * dw * 3;
+         for( x = 0; x < dw; ++x, d += 3 )
+         {
+            int sx, sy;
+            switch( op )
+            {
+               case 1:  sx = y;          sy = sh - 1 - x; break;
+               case 2:  sx = sw - 1 - x; sy = sh - 1 - y; break;
+               case 3:  sx = sw - 1 - y; sy = x;          break;
+               case 4:  sx = sw - 1 - x; sy = y;          break;
+               default: sx = x;          sy = sh - 1 - y; break;
+            }
+            memcpy( d, src + ( ( HB_SIZE ) sy * sw + sx ) * 3, 3 );
+         }
+      }
+      hb_arraySetCLPtr( pRet, 1, ( char * ) out, nOut );
+      hb_arraySetNI( pRet, 2, dw );
+      hb_arraySetNI( pRet, 3, dh );
+      hb_itemReturnRelease( pRet );
    }
 }
